@@ -1,6 +1,12 @@
-# VANTIQ — Méthodologie Financière (`financial_engine`)
+# Méthodologie financière
 
-Ce document consolide la méthodologie du moteur financier actif (`financial_engine/`, issu des Phases 3, 3.1, 3.2 et 3.2.1). Il formalise les règles de calcul, les statuts de qualité, les conventions SYSCOHADA et les limites analytiques.
+Ce document décrit les règles de calcul, les statuts de qualité et les limites analytiques implémentés dans `financial_engine/`.
+
+## Provenance et référentiel
+
+Les formules et règles de qualité ci-dessous sont documentées dans les modules Python de `financial_engine/`. Le moteur lit par défaut `data/processed/validation/filtisac_financial_data_clean.csv` et produit `data/processed/financial/financial_metrics.csv` ainsi que `data/processed/financial/financial_analysis_report.md`. La répartition des statuts et les chiffres de performance FILTISAC présentés plus bas sont repris d’analyses antérieures fondées sur ces données locales et sur les états financiers décrits dans [`validation-history.md`](validation-history.md). Ils n’ont pas été recalculés lors de cette mise à jour documentaire : ce sont des instantanés historiques, et les données nécessaires ne sont pas distribuées dans un clone Git propre.
+
+Les états examinés indiquent que les comptes suivent les normes comptables en vigueur, mais ne nomment pas précisément le référentiel ni le caractère individuel ou consolidé des comptes ([profil documentaire](../archive/phase1/data-understanding.md)). Les mentions SYSCOHADA dans le code et ci-dessous désignent la nomenclature de travail et les formules de proxy utilisées par VANTIQ ; elles ne certifient pas la conformité des états de FILTISAC à ce référentiel. Les proxies concernés restent `conditional` et ne sont pas assimilés aux ratios standard.
 
 ## 1. Principes fondamentaux
 
@@ -21,7 +27,7 @@ Ce document consolide la méthodologie du moteur financier actif (`financial_eng
 | `unavailable` | Non calculable faute de données | Poste comptable absent (ex. échéances `< 12 mois` de dette financière, Capex brut, exercice N-1 manquant pour moyennes/croissances FY2021). |
 | `excluded` | Calcul méthodologiquement invalide | Division par zéro, base N-1 négative pour un taux de croissance %, résultat net négatif pour `cash_conversion_ratio`, capitaux propres négatifs pour `gearing`/`debt_to_equity`, ou unité non confirmée. |
 
-Répartition actuelle sur FILTISAC CI (**48 indicateurs × 4 exercices = 192 lignes**) :
+Répartition de l’instantané historique sur FILTISAC CI (**48 indicateurs × 4 exercices = 192 lignes** ; non recalculée pour cette mise à jour) :
 - `reliable` : **30**
 - `conditional` : **104**
 - `unavailable` : **50**

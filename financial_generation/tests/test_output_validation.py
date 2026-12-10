@@ -21,7 +21,7 @@ from financial_generation import (
     ProviderRegistry,
 )
 from financial_generation.benchmark import build_synthetic_package
-from financial_generation.benchmark_phase5_3 import run_benchmark
+from financial_generation.benchmark_output_validation import run_benchmark
 from financial_generation.contracts import AllowedNumericLiteral
 
 

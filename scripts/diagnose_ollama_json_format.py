@@ -29,7 +29,7 @@ if str(ROOT) not in sys.path:
 
 from financial_generation.ollama_provider import _GENERATION_DRAFT_SCHEMA  # noqa: E402
 
-DEFAULT_REPORT = ROOT / "docs/ollama-json-format-experiment.md"
+DEFAULT_REPORT = ROOT / "data/reports/ollama-json-format-experiment.md"
 MODEL_ID = "qwen3:4b-instruct"
 REPETITIONS = 3
 DEFAULT_BASE_URL = "http://127.0.0.1:11434"

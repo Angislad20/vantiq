@@ -1,64 +1,62 @@
 # VANTIQ
 
-### Analyse financière et intelligence documentaire
+VANTIQ est un logiciel Python d’analyse financière et documentaire. Il structure des observations issues de documents financiers, calcule des indicateurs de façon déterministe et prépare des réponses reliées à leurs preuves.
 
-VANTIQ est un projet Python qui transforme des états financiers en données traçables, contrôles comptables, indicateurs calculés et réponses appuyées par des preuves. Le cas d’étude actuel porte sur FILTISAC CI et ses publications financières de 2022 à 2024.
+Le corpus de démonstration actuel porte sur les états financiers FILTISAC CI 2022–2024. Les documents et données détaillées ne sont pas distribués avec le dépôt.
 
 ## Fonctionnalités
 
-- **Analyse financière déterministe** : calculs décimaux, unités et périodes explicites, statuts de qualité et provenance des observations.
-- **Traitement documentaire** : inventaire PDF, extraction de texte, OCR français, segmentation structurelle et recherche BM25 avec index documentaires et analytiques séparés.
-- **Financial QA** : classification des questions, routage des sources, assemblage des preuves, gestion des lacunes et des contradictions.
-- **Prise en charge du français et de l’anglais** : détection linguistique, configuration OCR, terminologie financière et recherche interlingue.
-- **Génération contrôlée** : contexte filtré, fournisseurs configurables, validation des preuves et des valeurs, citations et rendu déterministe. `FakeProvider` est utilisé par défaut ; Ollama est activé explicitement.
-- **QuestionCoverage** : moteur déterministe isolé et jeu de référence synthétique, sans intégration au pipeline Financial QA.
+- Ingestion de PDF, extraction de texte et OCR Tesseract, puis segmentation documentaire traçable.
+- Recherche BM25 sur deux index distincts : documents sources et constats analytiques. Une variante hybride ajoute un signal lexical par n-grammes de caractères ; aucun embedding vectoriel n’est utilisé.
+- Moteur financier Python déterministe, avec provenance, unités et statuts de qualité.
+- Financial QA qui classe les questions, rassemble les preuves et conserve les lacunes et contradictions.
+- Fondations bilingues français–anglais pour la détection linguistique, l’OCR et l’expansion contrôlée de la terminologie.
+- Génération contrôlée : `FakeProvider` par défaut, Ollama local en option, validations de preuves et de valeurs, citations et rendu déterministe.
 
 ## Architecture
 
-| Composant | Rôle |
+| Répertoire | Responsabilité |
 | --- | --- |
-| `financial_engine/` | Calcul et analyse des indicateurs financiers à partir d’observations sourcées. |
-| `document_intelligence/` | Ingestion PDF, OCR, segmentation, validation des métadonnées et recherche BM25. |
-| `financial_qa/` | Classification, routage et construction des preuves pour les questions financières. |
-| `multilingual_v1/` | Détection français/anglais, terminologie, OCR et adaptateurs de recherche. |
-| `financial_generation/` | Préparation du contexte, fournisseurs, validations, citations et rendu des réponses. |
-| `scripts/`, `tests/` | Outils reproductibles, tests et fixtures synthétiques. |
+| `document_intelligence/` | Ingestion PDF, OCR, segmentation et retrieval lexical. |
+| `financial_engine/` | Calcul et analyse financière déterministes. |
+| `financial_qa/` | Classification, routage des sources et construction de l’`EvidencePackage`. |
+| `multilingual_v1/` | Détection français–anglais, terminologie et adaptateurs multilingues. |
+| `financial_generation/` | `FinancialContext`, providers, validation, citations et rendu final. |
+| `tests/`, `scripts/` | Fixtures, tests et commandes de traitement. |
 
-Les calculs et les validations restent déterministes. Un fournisseur peut proposer un brouillon ; VANTIQ vérifie les références et construit la réponse finale à partir des preuves autorisées.
+Le flux et les limites de chaque composant sont décrits dans [l’architecture](docs/architecture.md). La [méthodologie financière](docs/financial-methodology.md) et le [dictionnaire de données](docs/data-dictionary.md) documentent les règles et les observations.
 
 ## Installation
 
-Python 3.12 ou ultérieur est requis. Le traitement des PDF nécessite aussi Tesseract OCR et les données linguistiques françaises.
+Python 3.12 ou ultérieur est requis. L’OCR nécessite aussi Tesseract et les données linguistiques installées sur le système, notamment `fra` pour le français.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-Les PDF FILTISAC, les extractions financières et les résultats générés restent dans `data/`, qui n’est pas suivi par Git. Les pipelines correspondants nécessitent ces fichiers localement. Les fixtures synthétiques utilisées par les tests sont versionnées dans `tests/fixtures/` et `financial_generation/fixtures/`.
+## Utilisation
 
-## Vérifications
-
-Sans le corpus local, exécuter la suite qui utilise les fixtures :
+Les traitements sont des modules et commandes batch ; le dépôt ne fournit pas d’application unifiée, d’API HTTP ou d’interface graphique. Après avoir fourni les fichiers d’entrée attendus sous `data/`, les étapes principales sont :
 
 ```bash
-.venv/bin/python -m pytest --ignore=archive --ignore=tests/test_vantiq_pipeline.py -q
-.venv/bin/ruff check document_intelligence financial_engine financial_qa \
-  financial_generation multilingual_v1 scripts tests
+.venv/bin/python -m document_intelligence
+.venv/bin/python scripts/validate_financial_data.py
+.venv/bin/python -m financial_engine.financial_metrics
+.venv/bin/python -m document_intelligence.chunker
+.venv/bin/python -m financial_qa.qa_orchestrator
 ```
 
-Avec les données FILTISAC locales, la suite complète inclut aussi les tests d’intégration :
+Ces commandes écrivent leurs sorties locales sous `data/`. Les options et chemins peuvent être consultés avec `--help`. Les observations financières doivent être fournies au préalable : l’ingestion documentaire extrait du texte et des pages OCR, mais ne transforme pas à elle seule les tableaux PDF en observations validées. L’évaluation Financial QA utilise des scénarios définis dans le code ; elle n’offre pas une session de questions interactive.
 
-```bash
-.venv/bin/python -m pytest --ignore=archive -q
-```
+## Tests
 
-Les rapports techniques précisent les données utilisées et le périmètre de chaque vérification.
+Les commandes, fixtures, dépendances locales et limites de reproductibilité sont décrites dans [docs/testing.md](docs/testing.md).
 
-## Documentation
+## Limites actuelles
 
-Consulter le [guide de documentation](docs/README.md) pour accéder à l’architecture, à la méthodologie financière et aux rapports techniques. La [vue d’ensemble](docs/project-overview.md) résume les composants actifs et leur état.
-
-## État actuel
-
-Le fournisseur Ollama est optionnel et reste au stade de pilote. Le moteur QuestionCoverage est isolé ; il ne détermine pas l’answerability de Financial QA et ne déclenche pas d’abstention dans le pipeline.
+- `data/` est exclu de Git ; un clone public ne contient pas le corpus FILTISAC ni les sorties locales.
+- Ollama reste un pilote : le benchmark local a produit une seule réponse rendue sur 24 scénarios synthétiques. Cela ne valide ni sa qualité financière ni sa fidélité sémantique.
+- Les contrats d’abstention V2, QuestionCoverage et Typed Evidence Mapping sont présents en composants isolés ; ils ne déterminent pas les décisions du pipeline Financial QA principal.
+- Il n’y a actuellement ni Qdrant, ni recherche par embeddings, ni moteur de traduction actif.
+- Les contrôles mécaniques et la provenance ne remplacent pas une revue humaine de la fidélité sémantique.

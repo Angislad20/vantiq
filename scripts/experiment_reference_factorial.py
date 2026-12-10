@@ -38,7 +38,7 @@ from scripts.diagnose_ollama_references import (  # noqa: E402
     validate_loopback_base_url,
 )
 
-DEFAULT_REPORT = ROOT / "docs/reference-robustness-experiment.md"
+DEFAULT_REPORT = ROOT / "data/reports/reference-robustness-experiment.md"
 DEFAULT_CHECKPOINT = Path("/tmp/vantiq_phase545_reference_factorial.json")
 DEFAULT_TIMEOUT = 180.0
 FIXED_NUM_CTX = 3072

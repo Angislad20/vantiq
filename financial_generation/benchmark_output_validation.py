@@ -27,7 +27,7 @@ from financial_generation.registry import ProviderRegistry
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures/output_validation_scenarios.json"
 DEFAULT_RESULTS_DIR = ROOT / "data/processed/financial_generation/phase5_3"
-DEFAULT_REPORT_PATH = ROOT / "docs/output-validation-benchmark.md"
+DEFAULT_REPORT_PATH = ROOT / "data/reports/output-validation-benchmark.md"
 
 
 @dataclass(frozen=True)

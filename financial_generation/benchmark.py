@@ -56,7 +56,7 @@ from financial_qa.evidence_models import (
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures/context_generation_scenarios.json"
 DEFAULT_RESULTS_DIR = ROOT / "data/processed/financial_generation/phase5_2"
-DEFAULT_REPORT_PATH = ROOT / "docs/context-generation-benchmark.md"
+DEFAULT_REPORT_PATH = ROOT / "data/reports/context-generation-benchmark.md"
 
 _STATUS_MAP = {
     "fully_answerable": QA_ANSWERABILITY_FULL,

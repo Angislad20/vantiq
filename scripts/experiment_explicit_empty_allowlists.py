@@ -41,7 +41,7 @@ from scripts.diagnose_ollama_references import (  # noqa: E402
     validate_loopback_base_url,
 )
 
-DEFAULT_REPORT = ROOT / "docs/explicit-allowlist-experiment.md"
+DEFAULT_REPORT = ROOT / "data/reports/explicit-allowlist-experiment.md"
 DEFAULT_TIMEOUT = 180.0
 DEFAULT_NUM_CTX = 3072
 MAX_RESPONSE_BYTES = 2_000_000

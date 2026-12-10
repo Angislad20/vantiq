@@ -54,7 +54,7 @@ from financial_generation.value_validator import FinancialValueValidator  # noqa
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11434"
 DEFAULT_MODEL_ID = "qwen3:4b-instruct"
-DEFAULT_REPORT = ROOT / "docs/generated-reference-diagnostics.md"
+DEFAULT_REPORT = ROOT / "data/reports/generated-reference-diagnostics.md"
 DEFAULT_TIMEOUT = 180.0
 MAX_RESPONSE_BYTES = 2_000_000
 REFERENCE_ID_PATTERN = r"^[A-Za-z][A-Za-z0-9_.:-]{0,127}$"
@@ -448,7 +448,7 @@ def classify_payload(context: FinancialContext, payload: object) -> _Classificat
 
     # Les allow-lists exactes constituent le diagnostic principal. Les
     # validateurs ajoutent un contrôle ; seuls les codes d’erreur sont conservés.
-        try:
+    try:
         raw_text = json.dumps(payload, ensure_ascii=False)
         draft = _parse_draft(raw_text)
     except _DraftParseError as exc:

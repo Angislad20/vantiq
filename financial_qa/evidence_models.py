@@ -158,7 +158,10 @@ class SourceReference:
     """Référence de provenance normalisée et dédupliquée."""
 
     ref_id: str
-    source_kind: str  # Familles : "primary_document", "structured_observation", "financial_engine_metric", "analytical_finding".
+    # Familles :
+    # "primary_document", "structured_observation",
+    # "financial_engine_metric", "analytical_finding".
+    source_kind: str
     entity_id: str
     fiscal_year: int | None
     document: str
@@ -365,8 +368,10 @@ class AnalyticalEvidence:
 
     finding_id: str
     source_kind: str  # toujours "analytical_finding"
+    # Origines : "phase1_anomaly", "phase2_validation_check",
+    # "phase2_1_investigation", "financial_engine_analysis".
     finding_origin: (
-        str  # Origines : "phase1_anomaly", "phase2_validation_check", "phase2_1_investigation", "financial_engine_analysis".
+        str
     )
     entity_id: str
     fiscal_year: int | None
@@ -421,7 +426,9 @@ class ContradictionRecord:
     value_b: str
     difference: str
     epistemic_status: str
-    resolution_status: str  # Résolutions : "unresolved_preserved", "explained_arithmetically_unverified_cause", "refuted_by_data".
+    # Résolutions : "unresolved_preserved",
+    # "explained_arithmetically_unverified_cause", "refuted_by_data".
+    resolution_status: str
 
     def to_dict(self) -> dict[str, object]:
         return {

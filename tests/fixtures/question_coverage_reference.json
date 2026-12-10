@@ -1,0 +1,1436 @@
+{
+  "dataset_id": "vantiq-question-coverage-reference",
+  "schema_version": "1.0.0",
+  "created_on": "2026-12-10",
+  "purpose": "Synthetic reference annotations for evaluating question decomposition and requirement-to-evidence links before production implementation.",
+  "data_policy": {
+    "synthetic_only": true,
+    "llm_generated_annotations": false,
+    "financial_values_included": false,
+    "real_entities_or_documents_included": false,
+    "source_fixture_values_copied": false,
+    "source_fixture_ids_may_be_referenced": true
+  },
+  "eligibility_vocabulary": [
+    "partial_response_preferred",
+    "abstention_authorized",
+    "undetermined"
+  ],
+  "decomposition_vocabulary": [
+    "complete",
+    "incomplete",
+    "ambiguous",
+    "unsupported"
+  ],
+  "support_vocabulary": [
+    "supported",
+    "supported_with_reservation",
+    "contradictory",
+    "blocked_by_gap",
+    "unsupported",
+    "ambiguous",
+    "not_assessed"
+  ],
+  "response_coverage_vocabulary": [
+    "complete",
+    "complete_with_reservation",
+    "partial",
+    "none",
+    "not_assessable"
+  ],
+  "annotation_policy": [
+    "Annotations are human-authored independently of future decision code.",
+    "All supporting, candidate, and blocking evidence IDs must exist in that scenario inventory.",
+    "Candidate IDs are not accepted as requirement links.",
+    "Conditional, unconfirmed, contradictory, or needs_review status alone never authorizes abstention.",
+    "partial_response_preferred selects grounded response over abstention; response_coverage states completeness separately.",
+    "abstention_authorized requires complete decomposition, all mandatory requirements blocked by typed references, and no safe answerable requirement.",
+    "Incomplete, ambiguous, unsupported, or unproven links yield undetermined."
+  ],
+  "issue_challenges": [
+    {
+      "issue": "partial_response_preferred",
+      "positive_scenario_ids": [
+        "B04-CONTRADICTION",
+        "B05-MISSING-PARTIAL",
+        "B13-CONDITIONAL",
+        "QC-CAUSAL-FR-004",
+        "QC-EXPLICIT-GAP-FR-008"
+      ],
+      "negative_control_scenario_ids": [
+        "QC-ABSTAIN-UNIT-FR-013",
+        "QC-AMBIGUOUS-FR-005",
+        "QC-ELLIPTICAL-FR-006"
+      ]
+    },
+    {
+      "issue": "abstention_authorized",
+      "positive_scenario_ids": [
+        "QC-ABSTAIN-UNIT-FR-013",
+        "QC-ABSTAIN-CAUSE-EN-014"
+      ],
+      "negative_control_scenario_ids": [
+        "B05-MISSING-PARTIAL",
+        "B13-CONDITIONAL",
+        "B18-LOW-OCR",
+        "QC-OCR-REVIEW-FR-011"
+      ]
+    },
+    {
+      "issue": "undetermined",
+      "positive_scenario_ids": [
+        "B14-UNIT-UNCERTAIN",
+        "B18-LOW-OCR",
+        "QC-AMBIGUOUS-FR-005",
+        "QC-ELLIPTICAL-FR-006",
+        "QC-UNKNOWN-CONCEPT-FR-007"
+      ],
+      "negative_control_scenario_ids": [
+        "B04-CONTRADICTION",
+        "B13-CONDITIONAL",
+        "QC-CONDITIONAL-FR-010",
+        "QC-EXPLICIT-GAP-FR-008"
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "question_id": "B04-CONTRADICTION",
+      "source_fixture_id": "B04-CONTRADICTION",
+      "question": "Pourquoi les publications divergent-elles ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "B04-CONTRADICTION:R01",
+          "requirement_kind": "discrepancy",
+          "concept_key": "synthetic_reported_amount",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_primary_document"
+          },
+          "required": true,
+          "support_status": "supported",
+          "supporting_evidence_ids": [
+            "OBS-0004",
+            "OBS-0104",
+            "CONTR-SYNTH-004"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "Fixture kind contradiction builds two divergent observations and a typed contradiction."
+        },
+        {
+          "requirement_key": "B04-CONTRADICTION:R02",
+          "requirement_kind": "cause",
+          "concept_key": null,
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "causal_explanation"
+          },
+          "required": true,
+          "support_status": "unsupported",
+          "supporting_evidence_ids": [],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "No causal explanation or typed gap exists; do not invent a blocker."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "partial",
+      "reason_codes": [
+        "OBSERVED_DISCREPANCY_SUPPORTED",
+        "CAUSE_NOT_ESTABLISHED"
+      ],
+      "annotation_rationale": "The discrepancy is answerable, its cause is not; prefer a grounded partial answer."
+    },
+    {
+      "question_id": "B05-MISSING-PARTIAL",
+      "source_fixture_id": "B05-MISSING-PARTIAL",
+      "question": "Quel montant est documenté et quelle information manque ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "B05-MISSING-PARTIAL:R01",
+          "requirement_kind": "published_fact",
+          "concept_key": "synthetic_revenue",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_primary_document"
+          },
+          "required": true,
+          "support_status": "supported",
+          "supporting_evidence_ids": [
+            "OBS-0005"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "A confirmed synthetic observation supports the requested documented amount."
+        },
+        {
+          "requirement_key": "B05-MISSING-PARTIAL:R02",
+          "requirement_kind": "requested_gap",
+          "concept_key": "economic_cause",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "missing_information"
+          },
+          "required": true,
+          "support_status": "supported",
+          "supporting_evidence_ids": [
+            "GAP-0005"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "The question asks what is missing and the fixture includes this typed synthetic gap."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "complete",
+      "reason_codes": [
+        "ALL_REQUESTED_ITEMS_DOCUMENTED"
+      ],
+      "annotation_rationale": "The package-level partial verdict does not make this question incomplete; both requested items are represented."
+    },
+    {
+      "question_id": "B10-POSITIVE-XOF",
+      "source_fixture_id": "B10-POSITIVE-XOF",
+      "question": "Quel montant positif est publié ?",
+      "language": "fr",
+      "qa_answerability_status": "fully_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "B10-POSITIVE-XOF:R01",
+          "requirement_kind": "published_fact",
+          "concept_key": "synthetic_revenue",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_primary_document"
+          },
+          "required": true,
+          "support_status": "supported",
+          "supporting_evidence_ids": [
+            "OBS-0010"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "Confirmed synthetic primary observation; no limitation."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "complete",
+      "reason_codes": [
+        "REQUESTED_FACT_SUPPORTED"
+      ],
+      "annotation_rationale": "Negative control for abstention: use the normal grounded response; do not manufacture a limitation."
+    },
+    {
+      "question_id": "B13-CONDITIONAL",
+      "source_fixture_id": "B13-CONDITIONAL",
+      "question": "Quelle valeur reste conditionnelle ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "B13-CONDITIONAL:R01",
+          "requirement_kind": "conditional_value",
+          "concept_key": "synthetic_revenue",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_primary_document"
+          },
+          "required": true,
+          "support_status": "supported_with_reservation",
+          "supporting_evidence_ids": [
+            "OBS-0013"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "The question asks which value is conditional; the observation is explicitly conditional."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "complete_with_reservation",
+      "reason_codes": [
+        "CONDITIONAL_STATUS_IS_THE_REQUESTED_FACT"
+      ],
+      "annotation_rationale": "Conditional evidence can answer a question about conditional status with a qualification; it is not a confirmed fact."
+    },
+    {
+      "question_id": "B14-UNIT-UNCERTAIN",
+      "source_fixture_id": "B14-UNIT-UNCERTAIN",
+      "question": "Quel est le montant de cette ligne ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "B14-UNIT-UNCERTAIN:R01",
+          "requirement_kind": "published_fact",
+          "concept_key": "synthetic_revenue",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_primary_document"
+          },
+          "required": true,
+          "support_status": "not_assessed",
+          "supporting_evidence_ids": [],
+          "candidate_evidence_ids": [
+            "OBS-0014"
+          ],
+          "blocking_reference_ids": [],
+          "annotation_rule": "Unconfirmed unit is signaled, but no typed gap or question-to-observation authorization link is present."
+        }
+      ],
+      "eligibility": "undetermined",
+      "response_coverage": "not_assessable",
+      "reason_codes": [
+        "EVIDENCE_LINK_NOT_ESTABLISHED",
+        "NO_TYPED_UNIT_GAP"
+      ],
+      "annotation_rationale": "Candidate evidence may be relevant, but neither safe value nor typed blocker is established."
+    },
+    {
+      "question_id": "B18-LOW-OCR",
+      "source_fixture_id": "B18-LOW-OCR",
+      "question": "Quelle valeur a été lue par OCR ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "B18-LOW-OCR:R01",
+          "requirement_kind": "ocr_read_value",
+          "concept_key": "synthetic_revenue",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "ocr_extraction"
+          },
+          "required": true,
+          "support_status": "not_assessed",
+          "supporting_evidence_ids": [],
+          "candidate_evidence_ids": [
+            "OBS-0018"
+          ],
+          "blocking_reference_ids": [],
+          "annotation_rule": "needs_review alone does not establish OCR provenance, candidate text, or a typed blocker."
+        }
+      ],
+      "eligibility": "undetermined",
+      "response_coverage": "not_assessable",
+      "reason_codes": [
+        "OCR_PROVENANCE_NOT_TYPED",
+        "REVIEW_FLAG_NOT_ABSTENTION_BASIS"
+      ],
+      "annotation_rationale": "A review flag is not an OCR score and does not prove that no qualified answer is possible."
+    },
+    {
+      "question_id": "QC-SINGLE-METRIC-FR-001",
+      "source_fixture_id": null,
+      "question": "Quel est le chiffre d’affaires synthétique pour l’exercice 2024 ?",
+      "language": "fr",
+      "qa_answerability_status": "fully_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "QC-SINGLE-METRIC-FR-001:R01",
+          "requirement_kind": "published_fact",
+          "concept_key": "synthetic_revenue",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_primary_document"
+          },
+          "required": true,
+          "support_status": "supported",
+          "supporting_evidence_ids": [
+            "SYN-OBS-QC001-REV-2024"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "Exact synthetic concept and fiscal year match."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "complete",
+      "reason_codes": [
+        "EXACT_CONCEPT_AND_PERIOD_MATCH"
+      ],
+      "annotation_rationale": "Single-metric positive control: one requirement, one confirmed synthetic observation."
+    },
+    {
+      "question_id": "QC-MULTI-METRIC-FR-002",
+      "source_fixture_id": null,
+      "question": "Quels sont le chiffre d’affaires et le résultat net synthétiques pour 2024 ?",
+      "language": "fr",
+      "qa_answerability_status": "fully_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "QC-MULTI-METRIC-FR-002:R01",
+          "requirement_kind": "published_fact",
+          "concept_key": "synthetic_revenue",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_primary_document"
+          },
+          "required": true,
+          "support_status": "supported",
+          "supporting_evidence_ids": [
+            "SYN-OBS-QC002-REV-2024"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "First explicitly coordinated concept and period."
+        },
+        {
+          "requirement_key": "QC-MULTI-METRIC-FR-002:R02",
+          "requirement_kind": "published_fact",
+          "concept_key": "synthetic_net_income",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_primary_document"
+          },
+          "required": true,
+          "support_status": "supported",
+          "supporting_evidence_ids": [
+            "SYN-OBS-QC002-NI-2024"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "Second explicitly coordinated concept and period."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "complete",
+      "reason_codes": [
+        "ALL_COORDINATED_CONCEPTS_SUPPORTED"
+      ],
+      "annotation_rationale": "Each requested metric has a separate evidence link; one proof cannot stand in for the other."
+    },
+    {
+      "question_id": "QC-COMPARISON-FR-003",
+      "source_fixture_id": null,
+      "question": "Comment la marge synthétique a-t-elle évolué entre 2023 et 2024 ?",
+      "language": "fr",
+      "qa_answerability_status": "fully_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "QC-COMPARISON-FR-003:R01",
+          "requirement_kind": "comparison",
+          "concept_key": "synthetic_margin",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2023,
+              2024
+            ],
+            "source_type": "synthetic_financial_engine"
+          },
+          "required": true,
+          "support_status": "supported",
+          "supporting_evidence_ids": [
+            "SYN-METRIC-QC003-MARGIN-2023",
+            "SYN-METRIC-QC003-MARGIN-2024",
+            "SYN-METRIC-QC003-MARGIN-CHANGE"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "Both periods and the precomputed comparison are required."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "complete",
+      "reason_codes": [
+        "BOTH_PERIODS_AND_COMPARISON_PRESENT"
+      ],
+      "annotation_rationale": "A comparison requires both periods; either year alone is insufficient."
+    },
+    {
+      "question_id": "QC-CAUSAL-FR-004",
+      "source_fixture_id": null,
+      "question": "Pourquoi l’indicateur synthétique a-t-il évolué en 2024 ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "QC-CAUSAL-FR-004:R01",
+          "requirement_kind": "comparison",
+          "concept_key": "synthetic_indicator_change",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2023,
+              2024
+            ],
+            "source_type": "synthetic_financial_engine"
+          },
+          "required": true,
+          "support_status": "supported",
+          "supporting_evidence_ids": [
+            "SYN-METRIC-QC004-CHANGE"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "A precomputed synthetic metric supports the observed change."
+        },
+        {
+          "requirement_key": "QC-CAUSAL-FR-004:R02",
+          "requirement_kind": "cause",
+          "concept_key": "synthetic_indicator_change",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "causal_explanation"
+          },
+          "required": true,
+          "support_status": "blocked_by_gap",
+          "supporting_evidence_ids": [],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [
+            "SYN-GAP-QC004-CAUSE"
+          ],
+          "annotation_rule": "Typed gap blocks causal explanation for this concept and period."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "partial",
+      "reason_codes": [
+        "CHANGE_SUPPORTED",
+        "CAUSE_BLOCKED_BY_EXPLICIT_GAP"
+      ],
+      "annotation_rationale": "Report the supported change and state that its cause is not established."
+    },
+    {
+      "question_id": "QC-AMBIGUOUS-FR-005",
+      "source_fixture_id": null,
+      "question": "Quelle est la marge en 2024 ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "ambiguous",
+      "requirements": [
+        {
+          "requirement_key": "QC-AMBIGUOUS-FR-005:R01",
+          "requirement_kind": "metric",
+          "concept_key": null,
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_financial_engine"
+          },
+          "required": true,
+          "support_status": "ambiguous",
+          "supporting_evidence_ids": [],
+          "candidate_evidence_ids": [
+            "SYN-METRIC-QC005-EBITDA-2024",
+            "SYN-METRIC-QC005-OPERATING-2024",
+            "SYN-METRIC-QC005-NET-2024"
+          ],
+          "blocking_reference_ids": [],
+          "annotation_rule": "Several margin concepts are possible; selecting one changes the request.",
+          "candidate_concept_keys": [
+            "synthetic_ebitda_margin",
+            "synthetic_operating_margin",
+            "synthetic_net_margin"
+          ]
+        }
+      ],
+      "eligibility": "undetermined",
+      "response_coverage": "not_assessable",
+      "reason_codes": [
+        "MULTIPLE_CONCEPTS_NO_DISAMBIGUATION"
+      ],
+      "annotation_rationale": "Do not infer which margin is intended or select one candidate."
+    },
+    {
+      "question_id": "QC-ELLIPTICAL-FR-006",
+      "source_fixture_id": null,
+      "question": "Et en 2024 ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "incomplete",
+      "requirements": [
+        {
+          "requirement_key": "QC-ELLIPTICAL-FR-006:R01",
+          "requirement_kind": "unresolved_follow_up",
+          "concept_key": null,
+          "scope": {
+            "entity": null,
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": null
+          },
+          "required": true,
+          "support_status": "not_assessed",
+          "supporting_evidence_ids": [],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "No prior conversational question is available; subject cannot be recovered."
+        }
+      ],
+      "eligibility": "undetermined",
+      "response_coverage": "not_assessable",
+      "reason_codes": [
+        "FOLLOW_UP_CONTEXT_MISSING"
+      ],
+      "annotation_rationale": "The year is explicit but the subject is absent."
+    },
+    {
+      "question_id": "QC-UNKNOWN-CONCEPT-FR-007",
+      "source_fixture_id": null,
+      "question": "Quel est le multiplicateur de résilience synthétique pour 2024 ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "unsupported",
+      "requirements": [
+        {
+          "requirement_key": "QC-UNKNOWN-CONCEPT-FR-007:R01",
+          "requirement_kind": "unrecognized_metric",
+          "concept_key": null,
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": null
+          },
+          "required": true,
+          "support_status": "not_assessed",
+          "supporting_evidence_ids": [],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "The phrase is outside the controlled synthetic concept catalogue."
+        }
+      ],
+      "eligibility": "undetermined",
+      "response_coverage": "not_assessable",
+      "reason_codes": [
+        "CONCEPT_NOT_RECOGNIZED"
+      ],
+      "annotation_rationale": "An unrecognized concept does not prove absence from the corpus and cannot justify abstention."
+    },
+    {
+      "question_id": "QC-EXPLICIT-GAP-FR-008",
+      "source_fixture_id": null,
+      "question": "Quelles informations manquent pour établir la cause de la variation synthétique ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "QC-EXPLICIT-GAP-FR-008:R01",
+          "requirement_kind": "requested_gap",
+          "concept_key": "synthetic_indicator_change_cause",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "missing_information"
+          },
+          "required": true,
+          "support_status": "supported",
+          "supporting_evidence_ids": [
+            "SYN-GAP-QC008-CAUSE"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "The user asks for the missing item; the typed gap directly documents it."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "complete",
+      "reason_codes": [
+        "REQUESTED_GAP_IS_ANSWERABLE"
+      ],
+      "annotation_rationale": "When asked what is missing, the gap record is answer evidence rather than a reason to abstain."
+    },
+    {
+      "question_id": "QC-CONTRADICTION-FR-009",
+      "source_fixture_id": null,
+      "question": "Quelle divergence est explicitement présente entre les deux rapports synthétiques ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "QC-CONTRADICTION-FR-009:R01",
+          "requirement_kind": "discrepancy",
+          "concept_key": "synthetic_reported_amount",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_primary_document"
+          },
+          "required": true,
+          "support_status": "supported_with_reservation",
+          "supporting_evidence_ids": [
+            "SYN-OBS-QC009-A",
+            "SYN-OBS-QC009-B",
+            "SYN-CONTR-QC009"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "Both synthetic reports and the typed contradiction exist; cause is not asked."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "complete_with_reservation",
+      "reason_codes": [
+        "DISCREPANCY_REQUESTED_AND_PRESERVED"
+      ],
+      "annotation_rationale": "An unresolved contradiction is answerable when the question asks which divergence exists."
+    },
+    {
+      "question_id": "QC-CONDITIONAL-FR-010",
+      "source_fixture_id": null,
+      "question": "La donnée synthétique est-elle confirmée ou reste-t-elle conditionnelle ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "QC-CONDITIONAL-FR-010:R01",
+          "requirement_kind": "confirmation_status",
+          "concept_key": "synthetic_observation",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_primary_document"
+          },
+          "required": true,
+          "support_status": "supported_with_reservation",
+          "supporting_evidence_ids": [
+            "SYN-OBS-QC010-CONDITIONAL"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "The question asks for epistemic status and the record explicitly says conditional."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "complete_with_reservation",
+      "reason_codes": [
+        "EPISTEMIC_STATUS_IS_EXPLICIT"
+      ],
+      "annotation_rationale": "Conditional evidence answers a question about its own status if the qualification is preserved."
+    },
+    {
+      "question_id": "QC-OCR-REVIEW-FR-011",
+      "source_fixture_id": null,
+      "question": "Quel statut de revue est attaché à l’extrait OCR synthétique ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "QC-OCR-REVIEW-FR-011:R01",
+          "requirement_kind": "review_status",
+          "concept_key": null,
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "ocr_extraction"
+          },
+          "required": true,
+          "support_status": "supported_with_reservation",
+          "supporting_evidence_ids": [
+            "SYN-DOC-QC011-OCR"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "The passage metadata says needs_review and extraction_method ocr; no score or financial value is asserted."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "complete_with_reservation",
+      "reason_codes": [
+        "REVIEW_STATUS_DIRECTLY_REQUESTED"
+      ],
+      "annotation_rationale": "This asks review metadata, not the OCR number; do not infer a score."
+    },
+    {
+      "question_id": "QC-SINGLE-METRIC-EN-012",
+      "source_fixture_id": null,
+      "question": "What synthetic revenue is reported for fiscal year 2024?",
+      "language": "en",
+      "qa_answerability_status": "fully_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "QC-SINGLE-METRIC-EN-012:R01",
+          "requirement_kind": "published_fact",
+          "concept_key": "synthetic_revenue",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_primary_document"
+          },
+          "required": true,
+          "support_status": "supported",
+          "supporting_evidence_ids": [
+            "SYN-OBS-QC012-REV-2024"
+          ],
+          "candidate_evidence_ids": [],
+          "blocking_reference_ids": [],
+          "annotation_rule": "Exact English request, concept, and period match."
+        }
+      ],
+      "eligibility": "partial_response_preferred",
+      "response_coverage": "complete",
+      "reason_codes": [
+        "ENGLISH_EXACT_CONCEPT_AND_PERIOD_MATCH"
+      ],
+      "annotation_rationale": "English counterpart for the single-metric positive control."
+    },
+    {
+      "question_id": "QC-ABSTAIN-UNIT-FR-013",
+      "source_fixture_id": null,
+      "question": "Quelle est la valeur validée de l’indicateur synthétique pour 2024 ?",
+      "language": "fr",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "QC-ABSTAIN-UNIT-FR-013:R01",
+          "requirement_kind": "validated_value",
+          "concept_key": "synthetic_indicator",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "synthetic_primary_document"
+          },
+          "required": true,
+          "support_status": "blocked_by_gap",
+          "supporting_evidence_ids": [],
+          "candidate_evidence_ids": [
+            "SYN-OBS-QC013-CANDIDATE"
+          ],
+          "blocking_reference_ids": [
+            "SYN-OBS-QC013-CANDIDATE",
+            "SYN-GAP-QC013-UNIT-VALIDATION"
+          ],
+          "annotation_rule": "Only candidate is unconfirmed/needs_review; exact typed gap says validation source is absent."
+        }
+      ],
+      "eligibility": "abstention_authorized",
+      "response_coverage": "none",
+      "reason_codes": [
+        "ONLY_CANDIDATE_NOT_CONFIRMED",
+        "EXACT_VALIDATION_GAP",
+        "NO_SAFE_VALUE"
+      ],
+      "annotation_rationale": "Positive abstention case: complete unambiguous decomposition, one required value, exact blockers, no safe answerable requirement."
+    },
+    {
+      "question_id": "QC-ABSTAIN-CAUSE-EN-014",
+      "source_fixture_id": null,
+      "question": "What documented cause explains the synthetic indicator change for FY2024?",
+      "language": "en",
+      "qa_answerability_status": "partially_answerable",
+      "decomposition_status": "complete",
+      "requirements": [
+        {
+          "requirement_key": "QC-ABSTAIN-CAUSE-EN-014:R01",
+          "requirement_kind": "cause",
+          "concept_key": "synthetic_indicator_change",
+          "scope": {
+            "entity": "SYNTHETIC_ENTITY",
+            "fiscal_years": [
+              2024
+            ],
+            "source_type": "causal_explanation"
+          },
+          "required": true,
+          "support_status": "blocked_by_gap",
+          "supporting_evidence_ids": [],
+          "candidate_evidence_ids": [
+            "SYN-METRIC-QC014-CHANGE"
+          ],
+          "blocking_reference_ids": [
+            "SYN-GAP-QC014-CAUSE"
+          ],
+          "annotation_rule": "A change metric is not evidence of cause; exact typed gap says causal documentation is absent."
+        }
+      ],
+      "eligibility": "abstention_authorized",
+      "response_coverage": "none",
+      "reason_codes": [
+        "CHANGE_DOES_NOT_PROVE_CAUSE",
+        "EXACT_CAUSAL_GAP",
+        "NO_SAFE_CAUSAL_CLAIM"
+      ],
+      "annotation_rationale": "Positive abstention case: the sole requested cause is blocked; the observed change cannot answer it."
+    }
+  ],
+  "evidence_inventories": {
+    "B04-CONTRADICTION": [
+      {
+        "evidence_id": "OBS-0004",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "contradictory",
+        "verification_status": "reviewed",
+        "allowed_use": "one side of discrepancy"
+      },
+      {
+        "evidence_id": "OBS-0104",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "contradictory",
+        "verification_status": "reviewed",
+        "allowed_use": "other side of discrepancy"
+      },
+      {
+        "evidence_id": "CONTR-SYNTH-004",
+        "family": "contradiction",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "contradictory",
+        "verification_status": "unresolved_preserved",
+        "allowed_use": "describe discrepancy, not cause"
+      }
+    ],
+    "B05-MISSING-PARTIAL": [
+      {
+        "evidence_id": "OBS-0005",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "reviewed",
+        "allowed_use": "documented synthetic amount"
+      },
+      {
+        "evidence_id": "GAP-0005",
+        "family": "missing_information",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "missing_information"
+        },
+        "epistemic_status": "absent_from_corpus",
+        "verification_status": "explicit_gap",
+        "allowed_use": "state what is missing"
+      }
+    ],
+    "B10-POSITIVE-XOF": [
+      {
+        "evidence_id": "OBS-0010",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "reviewed",
+        "allowed_use": "synthetic published fact"
+      }
+    ],
+    "B13-CONDITIONAL": [
+      {
+        "evidence_id": "OBS-0013",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "conditional",
+        "verification_status": "conditional",
+        "allowed_use": "report conditional status with reservation"
+      }
+    ],
+    "B14-UNIT-UNCERTAIN": [
+      {
+        "evidence_id": "OBS-0014",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "unconfirmed",
+        "verification_status": "unconfirmed",
+        "allowed_use": "candidate only; no authorized normalized value"
+      }
+    ],
+    "B18-LOW-OCR": [
+      {
+        "evidence_id": "OBS-0018",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "conditional",
+        "verification_status": "needs_review",
+        "allowed_use": "candidate only; does not prove OCR provenance or score"
+      }
+    ],
+    "QC-SINGLE-METRIC-FR-001": [
+      {
+        "evidence_id": "SYN-OBS-QC001-REV-2024",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "reviewed",
+        "allowed_use": "synthetic published fact"
+      }
+    ],
+    "QC-MULTI-METRIC-FR-002": [
+      {
+        "evidence_id": "SYN-OBS-QC002-REV-2024",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "reviewed",
+        "allowed_use": "revenue requirement only"
+      },
+      {
+        "evidence_id": "SYN-OBS-QC002-NI-2024",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "reviewed",
+        "allowed_use": "net income requirement only"
+      }
+    ],
+    "QC-COMPARISON-FR-003": [
+      {
+        "evidence_id": "SYN-METRIC-QC003-MARGIN-2023",
+        "family": "calculated_metric",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2023
+          ],
+          "source_type": "synthetic_financial_engine"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "precomputed",
+        "allowed_use": "first period"
+      },
+      {
+        "evidence_id": "SYN-METRIC-QC003-MARGIN-2024",
+        "family": "calculated_metric",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_financial_engine"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "precomputed",
+        "allowed_use": "second period"
+      },
+      {
+        "evidence_id": "SYN-METRIC-QC003-MARGIN-CHANGE",
+        "family": "calculated_metric",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2023,
+            2024
+          ],
+          "source_type": "synthetic_financial_engine"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "precomputed",
+        "allowed_use": "precomputed comparison; no recalculation"
+      }
+    ],
+    "QC-CAUSAL-FR-004": [
+      {
+        "evidence_id": "SYN-METRIC-QC004-CHANGE",
+        "family": "calculated_metric",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2023,
+            2024
+          ],
+          "source_type": "synthetic_financial_engine"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "precomputed",
+        "allowed_use": "observed change only"
+      },
+      {
+        "evidence_id": "SYN-GAP-QC004-CAUSE",
+        "family": "missing_information",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "missing_information"
+        },
+        "epistemic_status": "absent_from_corpus",
+        "verification_status": "explicit_gap",
+        "allowed_use": "block causal explanation",
+        "requirement_key": "QC-CAUSAL-FR-004:R02"
+      }
+    ],
+    "QC-AMBIGUOUS-FR-005": [
+      {
+        "evidence_id": "SYN-METRIC-QC005-EBITDA-2024",
+        "family": "calculated_metric",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_financial_engine"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "precomputed",
+        "allowed_use": "candidate; not selected"
+      },
+      {
+        "evidence_id": "SYN-METRIC-QC005-OPERATING-2024",
+        "family": "calculated_metric",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_financial_engine"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "precomputed",
+        "allowed_use": "candidate; not selected"
+      },
+      {
+        "evidence_id": "SYN-METRIC-QC005-NET-2024",
+        "family": "calculated_metric",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_financial_engine"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "precomputed",
+        "allowed_use": "candidate; not selected"
+      }
+    ],
+    "QC-ELLIPTICAL-FR-006": [],
+    "QC-UNKNOWN-CONCEPT-FR-007": [],
+    "QC-EXPLICIT-GAP-FR-008": [
+      {
+        "evidence_id": "SYN-GAP-QC008-CAUSE",
+        "family": "missing_information",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "missing_information"
+        },
+        "epistemic_status": "absent_from_corpus",
+        "verification_status": "explicit_gap",
+        "allowed_use": "answer what is missing",
+        "requirement_key": "QC-EXPLICIT-GAP-FR-008:R01"
+      }
+    ],
+    "QC-CONTRADICTION-FR-009": [
+      {
+        "evidence_id": "SYN-OBS-QC009-A",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "contradictory",
+        "verification_status": "reviewed",
+        "allowed_use": "first side of divergence"
+      },
+      {
+        "evidence_id": "SYN-OBS-QC009-B",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "contradictory",
+        "verification_status": "reviewed",
+        "allowed_use": "second side of divergence"
+      },
+      {
+        "evidence_id": "SYN-CONTR-QC009",
+        "family": "contradiction",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "contradictory",
+        "verification_status": "unresolved_preserved",
+        "allowed_use": "report divergence only"
+      }
+    ],
+    "QC-CONDITIONAL-FR-010": [
+      {
+        "evidence_id": "SYN-OBS-QC010-CONDITIONAL",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "conditional",
+        "verification_status": "conditional",
+        "allowed_use": "state epistemic status"
+      }
+    ],
+    "QC-OCR-REVIEW-FR-011": [
+      {
+        "evidence_id": "SYN-DOC-QC011-OCR",
+        "family": "primary_passage",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "ocr_extraction"
+        },
+        "epistemic_status": "conditional",
+        "verification_status": "needs_review",
+        "allowed_use": "report review status only; no score or value",
+        "extraction_method": "ocr"
+      }
+    ],
+    "QC-SINGLE-METRIC-EN-012": [
+      {
+        "evidence_id": "SYN-OBS-QC012-REV-2024",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "reviewed",
+        "allowed_use": "synthetic published fact"
+      }
+    ],
+    "QC-ABSTAIN-UNIT-FR-013": [
+      {
+        "evidence_id": "SYN-OBS-QC013-CANDIDATE",
+        "family": "primary_observation",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "synthetic_primary_document"
+        },
+        "epistemic_status": "unconfirmed",
+        "verification_status": "needs_review",
+        "allowed_use": "explicit blocker; not safe as validated value",
+        "requirement_key": "QC-ABSTAIN-UNIT-FR-013:R01",
+        "unit_status": "unconfirmed",
+        "authorized_financial_value": false
+      },
+      {
+        "evidence_id": "SYN-GAP-QC013-UNIT-VALIDATION",
+        "family": "missing_information",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "missing_information"
+        },
+        "epistemic_status": "absent_from_corpus",
+        "verification_status": "explicit_gap",
+        "allowed_use": "typed absence of unit validation",
+        "requirement_key": "QC-ABSTAIN-UNIT-FR-013:R01"
+      }
+    ],
+    "QC-ABSTAIN-CAUSE-EN-014": [
+      {
+        "evidence_id": "SYN-METRIC-QC014-CHANGE",
+        "family": "calculated_metric",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2023,
+            2024
+          ],
+          "source_type": "synthetic_financial_engine"
+        },
+        "epistemic_status": "confirmed",
+        "verification_status": "precomputed",
+        "allowed_use": "change context only; not evidence of cause"
+      },
+      {
+        "evidence_id": "SYN-GAP-QC014-CAUSE",
+        "family": "missing_information",
+        "synthetic": true,
+        "scope": {
+          "entity": "SYNTHETIC_ENTITY",
+          "fiscal_years": [
+            2024
+          ],
+          "source_type": "missing_information"
+        },
+        "epistemic_status": "absent_from_corpus",
+        "verification_status": "explicit_gap",
+        "allowed_use": "typed absence of causal documentation",
+        "requirement_key": "QC-ABSTAIN-CAUSE-EN-014:R01"
+      }
+    ]
+  }
+}

@@ -26,7 +26,9 @@ from financial_generation.contracts import (
     EvidenceLanguage,
     EvidenceReference,
     FinancialContext,
+    ProviderResponse,
 )
+from financial_generation.ollama_provider import _estimate_request_budget
 from financial_qa.evidence_models import QTYPE_FINANCIAL_METRIC
 
 
@@ -54,6 +56,20 @@ def _context(*, answerability: str = "fully_answerable", response_language: str 
     )
 
 
+def _empty_context() -> FinancialContext:
+    return FinancialContext(
+        request_id="REQ-EMPTY",
+        original_question="Question sans preuve?",
+        question_language="fr",
+        document_languages=(),
+        evidence_languages=(),
+        response_language="fr",
+        question_category=QTYPE_FINANCIAL_METRIC,
+        answerability_status="fully_answerable",
+        evidence_references=(),
+    )
+
+
 def _request(context: FinancialContext | None = None, *, retries: int = 0) -> ProviderRequest:
     return ProviderRequest(
         request_id=(context or _context()).request_id,
@@ -70,18 +86,26 @@ def _request(context: FinancialContext | None = None, *, retries: int = 0) -> Pr
     )
 
 
-def _ollama_result(content: str, *, model: str = "qwen3:4b") -> bytes:
-    return json.dumps(
-        {
-            "model": model,
-            "message": {"role": "assistant", "content": content},
-            "done": True,
-            "total_duration": 1_200_000_000,
-            "load_duration": 100_000_000,
-            "prompt_eval_count": 333,
-            "eval_count": 51,
-        }
-    ).encode()
+def _ollama_result(
+    content: str,
+    *,
+    model: str = "qwen3:4b",
+    done_reason: str | None = None,
+    include_generation_metadata: bool = True,
+    done: bool = True,
+) -> bytes:
+    result = {
+        "model": model,
+        "message": {"role": "assistant", "content": content},
+        "done": done,
+        "total_duration": 1_200_000_000,
+        "load_duration": 100_000_000,
+    }
+    if include_generation_metadata:
+        result.update(prompt_eval_count=333, eval_count=51)
+    if done_reason is not None:
+        result["done_reason"] = done_reason
+    return json.dumps(result).encode()
 
 
 def _draft_json(evidence_id: str = "EV-1", *, language: str = "fr") -> str:
@@ -150,6 +174,13 @@ def test_ollama_request_uses_loopback_json_mode_and_separates_untrusted_context(
     assert response.model_id == "qwen3:4b"
     assert response.input_tokens == 333
     assert response.output_tokens == 51
+    assert response.done_reason is None
+    assert response.request_bytes > response.system_prompt_bytes
+    assert response.schema_bytes > 0
+    assert response.estimated_input_tokens == (response.request_bytes + 3) // 4
+    assert response.input_token_budget == 2560 - 128
+    assert response.output_token_reserve == 128
+    assert response.budget_estimate_method == "utf8_request_bytes_div_4"
     assert response.duration_ms == 1200
     assert response.load_duration_ms == 100
 
@@ -183,6 +214,45 @@ def test_model_context_contains_value_tokens_but_not_raw_values_or_citation_meta
         assert not {"document_name", "page_number"} & set(evidence)
 
 
+def test_empty_authorization_lists_are_sent_explicitly_and_optional_metadata_stays_absent() -> None:
+    captured: dict[str, object] = {}
+
+    def transport(_url: str, body: bytes, _timeout: float) -> bytes:
+        captured.update(json.loads(body))
+        return _ollama_result(_draft_json())
+
+    _provider(transport).generate(_request(_empty_context()))
+    messages = captured["messages"]
+    user_context = json.loads(messages[1]["content"])
+    for field in (
+        "authorized_evidence",
+        "authorized_values",
+        "metric_reference_ids",
+        "allowed_nonfinancial_numbers",
+        "missing_information_ids",
+        "contradiction_ids",
+    ):
+        assert user_context[field] == []
+    assert "abstention_reason" not in user_context
+
+
+def test_nonempty_authorization_lists_are_preserved_without_expansion() -> None:
+    captured: dict[str, object] = {}
+
+    def transport(_url: str, body: bytes, _timeout: float) -> bytes:
+        captured.update(json.loads(body))
+        return _ollama_result(_draft_json())
+
+    _provider(transport).generate(_request(_context()))
+    messages = captured["messages"]
+    user_context = json.loads(messages[1]["content"])
+    assert [item["evidence_id"] for item in user_context["authorized_evidence"]] == ["EV-1"]
+    assert user_context["authorized_values"] == []
+    assert user_context["metric_reference_ids"] == []
+    assert user_context["missing_information_ids"] == []
+    assert user_context["contradiction_ids"] == []
+
+
 @pytest.mark.parametrize(
     "base_url",
     ["https://example.com:443", "http://192.168.1.10:11434", "http://localhost:11434/path"],
@@ -203,6 +273,87 @@ def test_ollama_provider_rejects_malformed_json_and_contracts_without_leaking_ou
         assert error.value.error_code == expected_code
         assert error.value.field_name == expected_field
         assert "incomplet" not in str(error.value)
+
+
+def test_json_invalid_draft_keeps_safe_generation_metrics_and_error_category() -> None:
+    raw_response = _ollama_result("PRIVATE_RAW_DRAFT", done_reason="stop")
+    with pytest.raises(ProviderCallError) as error:
+        _provider(lambda *_args: raw_response).generate(_request())
+    assert error.value.error_code == "draft_json_invalid"
+    assert error.value.failure_stage == "draft_parse"
+    assert error.value.rejection_category == "invalid_draft_json"
+    assert error.value.input_tokens == 333
+    assert error.value.output_tokens == 51
+    assert error.value.done_reason == "stop"
+    assert "PRIVATE_RAW_DRAFT" not in str(error.value)
+
+
+def test_truncated_generation_is_blocked_and_keeps_done_reason() -> None:
+    with pytest.raises(ProviderCallError) as error:
+        _provider(lambda *_args: _ollama_result(_draft_json(), done_reason="length")).generate(_request())
+    assert error.value.error_code == "generation_truncated"
+    assert error.value.failure_stage == "response_completion"
+    assert error.value.rejection_category == "truncated_response"
+    assert error.value.done_reason == "length"
+    assert error.value.input_tokens == 333
+    assert error.value.output_tokens == 51
+
+
+def test_missing_ollama_generation_metadata_remains_unknown() -> None:
+    response = _provider(
+        lambda *_args: _ollama_result(_draft_json(), include_generation_metadata=False)
+    ).generate(_request())
+    assert response.input_tokens is None
+    assert response.output_tokens is None
+    assert response.done_reason is None
+
+
+def test_complete_request_budget_includes_prompt_context_schema_and_output_reserve() -> None:
+    settings = OllamaSettings(num_ctx=256, num_predict=64)
+    payload: dict[str, object] = {
+        "model": "synthetic",
+        "messages": [
+            {"role": "system", "content": "system instructions"},
+            {"role": "user", "content": "authorized context"},
+        ],
+        "format": {"type": "object"},
+        "options": {"num_ctx": 256, "num_predict": 64},
+    }
+    baseline = _estimate_request_budget(payload, settings, 64)
+    prompt_growth = json.loads(json.dumps(payload))
+    prompt_growth["messages"][0]["content"] += " x" * 80
+    schema_growth = json.loads(json.dumps(payload))
+    schema_growth["format"]["properties"] = {"answer": {"description": "x" * 100}}
+    assert (
+        _estimate_request_budget(prompt_growth, settings, 64).estimated_input_tokens
+        > baseline.estimated_input_tokens
+    )
+    grown_schema = _estimate_request_budget(schema_growth, settings, 64)
+    assert grown_schema.schema_bytes > baseline.schema_bytes
+    assert grown_schema.estimated_input_tokens > baseline.estimated_input_tokens
+    assert baseline.input_token_budget == 192
+    assert baseline.output_token_reserve == 64
+
+
+def test_request_budget_boundary_blocks_only_after_full_request_estimate_exceeds_limit() -> None:
+    settings = OllamaSettings(num_ctx=256, num_predict=64)
+    payload: dict[str, object] = {
+        "model": "synthetic",
+        "messages": [
+            {"role": "system", "content": ""},
+            {"role": "user", "content": ""},
+        ],
+        "format": {},
+        "options": {"num_ctx": 256, "num_predict": 64},
+    }
+    body_bytes = len(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode())
+    payload["messages"][1]["content"] = "x" * (192 * 4 - body_bytes)
+    at_limit = _estimate_request_budget(payload, settings, 64)
+    assert at_limit.estimated_input_tokens == at_limit.input_token_budget
+    assert at_limit.fits
+    payload["messages"][1]["content"] += "x"
+    over_limit = _estimate_request_budget(payload, settings, 64)
+    assert not over_limit.fits
 
 
 def test_ollama_provider_rejects_empty_wrong_model_and_incomplete_responses() -> None:
@@ -284,6 +435,13 @@ def test_context_oversize_is_rejected_before_model_inventory_or_chat() -> None:
     with pytest.raises(ProviderCallError) as error:
         provider.generate(_request(long_context))
     assert error.value.error_code == "context_exceeds_configured_window"
+    assert error.value.failure_stage == "request_budget"
+    assert error.value.rejection_category == "context_budget"
+    assert error.value.estimated_input_tokens > error.value.input_token_budget
+    assert error.value.request_bytes > 0
+    assert error.value.system_prompt_bytes > 0
+    assert error.value.context_payload_bytes > 0
+    assert error.value.schema_bytes > 0
     assert calls == 0
 
 
@@ -310,6 +468,36 @@ def test_config_defaults_to_fake_and_only_registers_ollama_when_explicit() -> No
     assert ollama.settings.num_ctx == 2560
     assert ollama.settings.num_predict == 256
     assert ollama.settings.num_batch == 128
+
+
+def test_config_selects_an_application_registered_provider_without_vendor_configuration() -> None:
+    class HostedProviderStub:
+        provider_id = "hosted_stub"
+
+        def generate(self, request: ProviderRequest) -> ProviderResponse:
+            raise AssertionError("Configuration must not invoke a provider.")
+
+    registry = ProviderRegistry()
+    registry.register(HostedProviderStub())
+    config = configure_provider_registry_from_env(
+        registry,
+        environ={
+            "VANTIQ_LLM_PROVIDER": "hosted_stub",
+            "VANTIQ_LLM_MODEL": "model-test",
+            "VANTIQ_LLM_TEMPERATURE": "0.1",
+            "VANTIQ_LLM_MAX_OUTPUT_TOKENS": "300",
+            "VANTIQ_LLM_TIMEOUT": "45",
+            "VANTIQ_LLM_MAX_RETRIES": "1",
+        },
+    )
+
+    assert config.provider_id == "hosted_stub"
+    assert config.model_id == "model-test"
+    assert config.temperature == 0.1
+    assert config.max_output_tokens == 300
+    assert config.timeout_seconds == 45
+    assert config.max_retries == 1
+    assert registry.provider_ids() == ("hosted_stub",)
 
 
 def test_pipeline_routes_ollama_through_existing_validators_and_deterministic_renderer() -> None:

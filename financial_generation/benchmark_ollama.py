@@ -1,4 +1,4 @@
-"""Optional Ollama pilot benchmark over the versioned synthetic Phase 5.2 set."""
+"""Optional Ollama pilot benchmark over the versioned synthetic test set."""
 
 from __future__ import annotations
 
@@ -17,13 +17,14 @@ from financial_generation.benchmark import FIXTURE_PATH, _budget_for, build_synt
 from financial_generation.configuration import configure_provider_registry_from_env
 from financial_generation.context_builder import ContextBuilder
 from financial_generation.ollama_provider import OllamaSettings, inspect_local_model
+from financial_generation.orchestrator import GenerationOutcome
 from financial_generation.pipeline import FinancialGenerationPipeline
 from financial_generation.prompt_manager import PromptManager
 from financial_generation.registry import ProviderRegistry
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_OUTPUT_DIR = ROOT / "data/processed/financial_generation/phase5_4"
-DEFAULT_REPORT = ROOT / "docs/local-ollama-benchmark.md"
+DEFAULT_OUTPUT_DIR = ROOT / "data/processed/financial_generation/ollama"
+DEFAULT_REPORT = ROOT / "data/reports/ollama-benchmark.md"
 CSV_FIELDS = (
     "scenario_id",
     "language",
@@ -57,6 +58,19 @@ CSV_FIELDS = (
     "system_ram_available_after_mb",
     "ollama_rss_after_mb",
     "semantic_review_required",
+    "csv_schema_version",
+    "failure_stage",
+    "rejection_category",
+    "error_field",
+    "done_reason",
+    "request_bytes",
+    "system_prompt_bytes",
+    "context_payload_bytes",
+    "schema_bytes",
+    "estimated_input_tokens",
+    "input_token_budget",
+    "output_token_reserve",
+    "budget_estimate_method",
 )
 
 
@@ -114,9 +128,8 @@ def run_ollama_benchmark(
                 "validation_status": validation.status if validation else "NOT_RUN",
                 "final_status": final.status if final else "NOT_RENDERED",
                 "error_code": (
-                    outcome.error_code
-                    if outcome
-                    else (final.error_codes[0] if final and final.error_codes else "")
+                    outcome.error_code if outcome and outcome.error_code else
+                    (final.error_codes[0] if final and final.error_codes else "")
                 ),
                 "provider_attempt_count": outcome.provider_attempt_count if outcome else 0,
                 "provider_response_count": outcome.provider_response_count if outcome else 0,
@@ -150,6 +163,33 @@ def run_ollama_benchmark(
                 "system_ram_available_after_mb": hardware_after["system_ram_available_mb"],
                 "ollama_rss_after_mb": hardware_after["ollama_rss_mb"],
                 "semantic_review_required": final.semantic_review_required if final else "",
+                "csv_schema_version": 2,
+                "failure_stage": _benchmark_failure_stage(result.status, outcome),
+                "rejection_category": _benchmark_rejection_category(result.status, outcome),
+                "error_field": outcome.error_field if outcome else "",
+                "done_reason": outcome.done_reason if outcome and outcome.done_reason else "",
+                "request_bytes": outcome.request_bytes if outcome and outcome.request_bytes is not None else "",
+                "system_prompt_bytes": (
+                    outcome.system_prompt_bytes
+                    if outcome and outcome.system_prompt_bytes is not None else ""
+                ),
+                "context_payload_bytes": (
+                    outcome.context_payload_bytes
+                    if outcome and outcome.context_payload_bytes is not None else ""
+                ),
+                "schema_bytes": outcome.schema_bytes if outcome and outcome.schema_bytes is not None else "",
+                "estimated_input_tokens": (
+                    outcome.estimated_input_tokens
+                    if outcome and outcome.estimated_input_tokens is not None else ""
+                ),
+                "input_token_budget": (
+                    outcome.input_token_budget if outcome and outcome.input_token_budget is not None else ""
+                ),
+                "output_token_reserve": (
+                    outcome.output_token_reserve
+                    if outcome and outcome.output_token_reserve is not None else ""
+                ),
+                "budget_estimate_method": outcome.budget_estimate_method if outcome else "",
             }
         )
     summary = _summarize(rows, model_metadata, ollama_version)
@@ -195,17 +235,33 @@ def write_not_run_manifest(*, output_dir: Path = DEFAULT_OUTPUT_DIR) -> dict[str
             "system_ram_available_after_mb": "",
             "ollama_rss_after_mb": "",
             "semantic_review_required": "",
+            "csv_schema_version": 2,
+            "failure_stage": "not_run",
+            "rejection_category": "not_run",
+            "error_field": "",
+            "done_reason": "",
+            "request_bytes": "",
+            "system_prompt_bytes": "",
+            "context_payload_bytes": "",
+            "schema_bytes": "",
+            "estimated_input_tokens": "",
+            "input_token_budget": "",
+            "output_token_reserve": "",
+            "budget_estimate_method": "",
         }
         for scenario in fixture["scenarios"]
     ]
     summary = {
         "status": "NOT_RUN",
+        "csv_schema_version": 2,
         "reason": "No selected model was executed; waiting for model approval and a runnable local endpoint.",
         "scenario_count": len(rows),
         "executed_count": 0,
         "generated_count": 0,
         "model": None,
         "metrics": None,
+        "failure_stage_counts": {"not_run": len(rows)},
+        "rejection_category_counts": {"not_run": len(rows)},
     }
     _write_results(output_dir, rows, summary)
     return summary
@@ -302,6 +358,7 @@ def _summarize(
     ]
     return {
         "status": "EXECUTED",
+        "csv_schema_version": 2,
         "timestamp_utc": datetime.now(UTC).isoformat(),
         "scenario_count": len(rows),
         "executed_count": sum(row["generation_status"] != "NOT_RUN" for row in rows),
@@ -321,6 +378,8 @@ def _summarize(
         "context_window_error_count": sum(
             row.get("error_code") == "context_exceeds_configured_window" for row in rows
         ),
+        "failure_stage_counts": _count_nonempty(rows, "failure_stage"),
+        "rejection_category_counts": _count_nonempty(rows, "rejection_category"),
         "model": model_metadata,
         "ollama_version": ollama_version,
         "metrics": {
@@ -342,21 +401,50 @@ def _summarize(
 
 def _write_results(output_dir: Path, rows: list[dict[str, object]], summary: dict[str, Any]) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
-    csv_path = output_dir / "phase5_4_benchmark_results.csv"
+    csv_path = output_dir / "ollama_benchmark_results.csv"
     with csv_path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=CSV_FIELDS)
         writer.writeheader()
         writer.writerows(rows)
-    (output_dir / "phase5_4_benchmark_summary.json").write_text(
+    (output_dir / "ollama_benchmark_summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
 
 
+def _count_nonempty(rows: list[dict[str, object]], field_name: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for row in rows:
+        value = row.get(field_name)
+        if isinstance(value, str) and value:
+            counts[value] = counts.get(value, 0) + 1
+    return dict(sorted(counts.items()))
+
+
+def _benchmark_failure_stage(status: str, outcome: GenerationOutcome | None) -> str:
+    if status == "context_budget_exceeded":
+        return "context_budget"
+    if status == "context_not_usable":
+        return "context_build"
+    if status == "output_rejected":
+        return "output_validation"
+    return outcome.failure_stage if outcome else ""
+
+
+def _benchmark_rejection_category(status: str, outcome: GenerationOutcome | None) -> str:
+    if status == "context_budget_exceeded":
+        return "context_budget"
+    if status == "context_not_usable":
+        return "context_unusable"
+    if status == "output_rejected":
+        return "output_validation"
+    return outcome.rejection_category if outcome else ""
+
+
 def _write_report(path: Path, rows: list[dict[str, object]], summary: dict[str, Any]) -> None:
     mean_elapsed = summary["metrics"]["mean_successful_provider_elapsed_ms"]
     lines = [
-        "# VANTIQ Phase 5.4 — Ollama benchmark",
+        "# VANTIQ local Ollama benchmark",
         "",
         f"**Statut :** `{summary['status']}`",
         f"**Scénarios exécutés :** {summary['executed_count']}/{summary['scenario_count']}",
@@ -364,9 +452,12 @@ def _write_report(path: Path, rows: list[dict[str, object]], summary: dict[str, 
         f"**Digest :** `{summary['model'].get('digest', '')}`",
         f"**Version Ollama :** `{summary['ollama_version']}`",
         "",
-        "Les scénarios utilisent uniquement le fixture synthétique versionné de la Phase 5.2. "
+        "Les scénarios utilisent uniquement les fixtures synthétiques versionnées du dépôt. "
         "Le résultat final est rendu par le pipeline déterministe. La validité mécanique ne constitue "
         "pas une validation sémantique; une revue humaine reste requise.",
+        "CSV schema version 2 ajoute les champs d'étape et de catégorie d'échec, de champ concerné, "
+        "de `done_reason`, de tailles UTF-8 de requête et de composants, et d'estimation d'entrée. "
+        "Les anciennes colonnes sont conservées; une valeur vide signifie que la mesure n'était pas disponible.",
         "",
         "Compteurs provider et durées : "
         f"tentatives `{summary['provider_attempt_count']}`, réponses reçues `{summary['provider_response_count']}`, "

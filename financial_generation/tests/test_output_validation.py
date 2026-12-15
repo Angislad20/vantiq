@@ -22,7 +22,7 @@ from financial_generation import (
 )
 from financial_generation.benchmark import build_synthetic_package
 from financial_generation.benchmark_output_validation import run_benchmark
-from financial_generation.contracts import AllowedNumericLiteral
+from financial_generation.contracts import AllowedNumericLiteral, ProviderConfig, ProviderRequest, ProviderResponse
 
 
 def _package(
@@ -106,6 +106,25 @@ def _pipeline(package, draft: GenerationDraft, *, errors=None, logger=None):
     )
 
 
+class _ExternalStyleProvider:
+    """Minimal structural provider used to verify that the pipeline has no vendor gate."""
+
+    provider_id = "external_test"
+
+    def __init__(self, draft: GenerationDraft) -> None:
+        self.draft = draft
+        self.call_count = 0
+
+    def generate(self, request: ProviderRequest) -> ProviderResponse:
+        self.call_count += 1
+        return ProviderResponse(
+            request_id=request.request_id,
+            provider_id=self.provider_id,
+            model_id=request.config.model_id,
+            draft=self.draft,
+        )
+
+
 def test_pipeline_renders_only_validated_claims_and_uses_exact_authorized_value() -> None:
     package, context = _context()
     draft = _fact_draft(context)
@@ -123,6 +142,27 @@ def test_pipeline_renders_only_validated_claims_and_uses_exact_authorized_value(
     assert "[1]" in result.final_answer.text
     assert "synthetic/fr_financial_statement.pdf" in result.final_answer.text
     assert result.final_answer.semantic_review_required
+
+
+def test_pipeline_accepts_any_registered_provider_implementing_the_protocol() -> None:
+    package, context = _context()
+    provider = _ExternalStyleProvider(_fact_draft(context))
+    registry = ProviderRegistry()
+    registry.register(provider)
+    pipeline = FinancialGenerationPipeline(
+        context_builder=ContextBuilder(),
+        prompt_manager=PromptManager(),
+        registry=registry,
+    )
+
+    result = pipeline.generate(
+        package,
+        provider_config=ProviderConfig(provider_id=provider.provider_id, model_id="hosted-model-test"),
+    )
+
+    assert provider.call_count == 1
+    assert result.status == "generated"
+    assert result.final_answer is not None and result.final_answer.status == "rendered"
 
 
 @pytest.mark.parametrize("raw_value", ["-125", "0"])
@@ -392,7 +432,7 @@ def test_metadata_only_output_audit_does_not_log_financial_content(caplog: pytes
     package, context = _context()
     sensitive_text = f"Confidential [[VALUE:{context.value_references[0].value_ref}]]"
     claim = _fact_draft(context, text=sensitive_text).claims[0]
-    logger = logging.getLogger("phase5_3_audit_privacy")
+    logger = logging.getLogger("output_validation_audit_privacy")
     pipeline, _ = _pipeline(package, GenerationDraft(sensitive_text, "fr", (claim,)), logger=logger)
 
     with caplog.at_level(logging.INFO, logger=logger.name):
@@ -414,17 +454,24 @@ def test_metadata_only_output_audit_does_not_log_financial_content(caplog: pytes
         "prompt_version",
         "contract_version",
         "duration_ms",
+        "error_code",
+        "error_field",
+        "failure_stage",
+        "rejection_category",
+        "done_reason",
+        "input_tokens",
+        "output_tokens",
         "final_status",
     }
 
 
-def test_phase_5_3_benchmark_has_31_cases_and_is_byte_reproducible(tmp_path: Path) -> None:
+def test_output_validation_benchmark_has_31_cases_and_is_byte_reproducible(tmp_path: Path) -> None:
     output_dir = tmp_path / "benchmark"
     report_path = tmp_path / "benchmark.md"
     first = run_benchmark(output_dir=output_dir, report_path=report_path)
     paths = (
-        output_dir / "phase5_3_benchmark_results.csv",
-        output_dir / "phase5_3_benchmark_summary.json",
+        output_dir / "output_validation_results.csv",
+        output_dir / "output_validation_summary.json",
         report_path,
     )
     first_hashes = tuple(hashlib.sha256(path.read_bytes()).hexdigest() for path in paths)

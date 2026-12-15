@@ -144,7 +144,7 @@ def write_benchmark(workspace_root: Path, output_dir: Path) -> list[dict[str, ob
     cross_rows = [row for row in rows if row["case_id"] in {"EN_TO_FR", "FR_TO_EN"}]
     cross_passed = sum(bool(row["hit_at_5"]) for row in cross_rows)
     lines = [
-        "# VANTIQ — Évaluation multilingue Phase 4.5",
+        "# VANTIQ — Évaluation multilingue",
         "",
         f"- Version : `{MULTILINGUAL_SCHEMA_VERSION}`",
         f"- Exécution UTC : `{datetime.now(UTC).replace(microsecond=0).isoformat()}`",

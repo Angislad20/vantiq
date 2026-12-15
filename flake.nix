@@ -48,6 +48,18 @@
           };
         in
         {
+          default = mkApp "vantiq-start" ''
+            set -euo pipefail
+            export VANTIQ_LLM_PROVIDER="''${VANTIQ_LLM_PROVIDER:-deterministic}"
+            echo "Démarrage de VANTIQ (provider: $VANTIQ_LLM_PROVIDER)..."
+            .venv/bin/uvicorn vantiq_api.main:app --host 127.0.0.1 --port 8000 &
+            API_PID=$!
+            trap 'kill "$API_PID" 2>/dev/null || true' EXIT INT TERM
+            echo "API prête sur http://127.0.0.1:8000  |  Interface web sur http://127.0.0.1:5173"
+            cd web
+            ${pkgs.nodejs_22}/bin/npm run dev
+          '';
+
           api = mkApp "vantiq-api" ''
             set -euo pipefail
             export VANTIQ_LLM_PROVIDER="''${VANTIQ_LLM_PROVIDER:-deterministic}"

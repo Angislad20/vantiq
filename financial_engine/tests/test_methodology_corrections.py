@@ -6,6 +6,8 @@ import hashlib
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from financial_engine import (
     CONDITIONAL,
     EXCLUDED,
@@ -320,6 +322,10 @@ def test_missing_data_and_zero_denominators():
     assert prof["operating_roa"].metric_value == ""
 
 
+@pytest.mark.skipif(
+    not (CLEAN_CSV.exists() and ARCHIVED_METRICS_CSV.exists() and ARCHIVED_ANALYSIS_REPORT.exists()),
+    reason="Local FILTISAC corpus and archive not present in clean clone / CI.",
+)
 def test_filtisac_analysis_end_to_end_determinism_and_historical_preservation(tmp_path: Path):
     # Empreintes des livrables originaux avant exécution
     metrics_hash_before = hashlib.sha256(ARCHIVED_METRICS_CSV.read_bytes()).hexdigest()

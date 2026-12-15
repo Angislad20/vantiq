@@ -463,6 +463,10 @@ def test_log_record_contains_only_technical_metadata(caplog: pytest.LogCaptureFi
     assert secret_text not in repr(event)
 
 
+@pytest.mark.skipif(
+    not (ROOT / "data" / "processed" / "validation" / "filtisac_financial_data_clean.csv").exists(),
+    reason="Local FILTISAC corpus not present in clean clone / CI.",
+)
 def test_existing_financial_qa_package_contract_is_accepted() -> None:
     package = FinancialQAOrchestrator.from_workspace(ROOT).process_question(
         "Quel était le chiffre d'affaires en 2024 ?", question_id="QA-COMPAT-1"

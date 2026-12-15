@@ -1,282 +1,216 @@
-import { For, Show } from "solid-js";
-import type { DueDiligenceFinding, DueDiligenceReport, Metric } from "../api";
+import { For, Show, createMemo } from "solid-js";
+import type { DueDiligenceReport, Metric } from "../api";
 import {
-  HEADLINE_METRIC_CODES,
+  cleanBusinessText,
+  formatDelta,
   formatMetricValue,
   qualityLabel,
   qualityTone,
   readinessMeta,
 } from "../format";
+import { FinancialChart } from "./FinancialChart";
+import { IconArrowRight, IconDownload } from "./Icons";
+
+const SUMMARY_METRIC_CODES = [
+  "ebitda_margin",
+  "operating_margin",
+  "net_cash",
+  "gearing",
+];
 
 interface ExecutiveSummaryProps {
   report: DueDiligenceReport | null;
   metrics: Metric[];
+  allMetrics: Metric[];
   fiscalYear: number;
+  fiscalYears: number[];
   onOpenQa: (presetQuestion: string) => void;
   onOpenMetrics: () => void;
+  onOpenFindings: () => void;
 }
 
 export function ExecutiveSummaryView(props: ExecutiveSummaryProps) {
   const readiness = () =>
     readinessMeta(props.report?.investment_readiness_status ?? "standard_review");
 
-  const headlineMetrics = () => {
-    const byCode = new Map(props.metrics.map((m) => [m.metric_code, m]));
-    return HEADLINE_METRIC_CODES.map((code) => byCode.get(code)).filter(
-      (item): item is Metric => Boolean(item),
+  const summaryKpis = createMemo(() => {
+    const byKey = new Map<string, Metric>();
+    for (const m of props.allMetrics.length ? props.allMetrics : props.metrics) {
+      byKey.set(`${m.metric_code}:${m.fiscal_year}`, m);
+    }
+    const prevYear = props.fiscalYear - 1;
+    return SUMMARY_METRIC_CODES.map((code) => {
+      const current = byKey.get(`${code}:${props.fiscalYear}`);
+      const previous = byKey.get(`${code}:${prevYear}`);
+      if (!current) return null;
+      const delta = previous
+        ? formatDelta(current.value, previous.value, current.unit)
+        : { text: "", sign: "flat" as const };
+      return {
+        current,
+        deltaText: delta.text && delta.text !== "—" ? `${delta.text} vs ${prevYear}` : "",
+        deltaSign: delta.sign,
+      };
+    }).filter(
+      (
+        item,
+      ): item is { current: Metric; deltaText: string; deltaSign: "pos" | "neg" | "flat" } =>
+        item !== null,
     );
-  };
+  });
 
-  const qualityPct = (count: number) => {
-    const total = props.report?.quality_summary.total ?? 0;
-    if (!total) return 0;
-    return Math.round((count / total) * 100);
-  };
+  const priorityFindings = createMemo(() => {
+    const rep = props.report;
+    if (!rep) return [];
+    return [
+      ...rep.further_investigations.map((item) => ({
+        ...item,
+        categoryLabel: "Investigation prioritaire",
+        tone: "danger" as const,
+      })),
+      ...rep.accounting_cash_divergences.map((item) => ({
+        ...item,
+        categoryLabel: "Divergence résultat / trésorerie",
+        tone: "caution" as const,
+      })),
+    ].slice(0, 3);
+  });
 
   return (
-    <div class="dd-stack">
+    <div class="editorial-stack">
       <Show when={props.report}>
         {(rep) => (
-          <>
-            <section
-              class={`verdict-banner tone-${readiness().tone}`}
-              aria-label="Synthèse de décision d'investissement"
-            >
-              <div class="verdict-main">
-                <div class="verdict-eyebrow">
-                  COMITÉ D’INVESTISSEMENT · STATUT DE DUE DILIGENCE
-                </div>
-                <div class="verdict-title-row">
-                  <h2>{readiness().label}</h2>
-                  <span class={`verdict-pill tone-${readiness().tone}`}>
-                    {rep().fiscal_years.join(" · ")}
-                  </span>
-                </div>
-                <p class="verdict-summary">{rep().readiness_summary}</p>
-              </div>
-              <div class="verdict-counters">
-                <div class="counter-box danger">
-                  <strong>{rep().further_investigations.length}</strong>
-                  <span>Investigations</span>
-                </div>
-                <div class="counter-box caution">
-                  <strong>{rep().accounting_cash_divergences.length}</strong>
-                  <span>Divergences cash</span>
-                </div>
-                <div class="counter-box warn">
-                  <strong>{rep().deteriorations.length}</strong>
-                  <span>Dégradations</span>
-                </div>
-                <div class="counter-box ok">
-                  <strong>{rep().improvements.length}</strong>
-                  <span>Améliorations</span>
-                </div>
-              </div>
-            </section>
-
-            <section class="quality-strip" aria-label="Fiabilité des indicateurs">
-              <div class="quality-strip-head">
-                <div>
-                  <strong>Couverture & fiabilité des états financiers</strong>
-                  <span>
-                    {rep().quality_summary.total} indicateurs calculés sur{" "}
-                    {rep().fiscal_years.length} exercices
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  class="link-button"
-                  onClick={() => props.onOpenMetrics()}
-                >
-                  Voir le tableau complet →
-                </button>
-              </div>
-              <div class="quality-bar" role="img" aria-label="Répartition qualité">
-                <span
-                  class="q-seg ok"
-                  style={{ width: `${qualityPct(rep().quality_summary.reliable)}%` }}
-                  title={`Fiables : ${rep().quality_summary.reliable}`}
-                />
-                <span
-                  class="q-seg caution"
-                  style={{ width: `${qualityPct(rep().quality_summary.conditional)}%` }}
-                  title={`Conditionnels : ${rep().quality_summary.conditional}`}
-                />
-                <span
-                  class="q-seg muted"
-                  style={{ width: `${qualityPct(rep().quality_summary.unavailable)}%` }}
-                  title={`Indisponibles : ${rep().quality_summary.unavailable}`}
-                />
-                <span
-                  class="q-seg danger"
-                  style={{ width: `${qualityPct(rep().quality_summary.excluded)}%` }}
-                  title={`Exclus : ${rep().quality_summary.excluded}`}
-                />
-              </div>
-              <div class="quality-legend">
-                <span>
-                  <i class="dot ok" /> Fiables : {rep().quality_summary.reliable}
+          <section class="editorial-lead" aria-label="Position de synthèse">
+            <div class="lead-row">
+              <div class="lead-status">
+                <span class={`status-badge tone-${readiness().tone}`}>
+                  <i class="status-dot-inline" />
+                  {readiness().label}
                 </span>
-                <span>
-                  <i class="dot caution" /> Conditionnels :{" "}
-                  {rep().quality_summary.conditional}
-                </span>
-                <span>
-                  <i class="dot muted" /> Indisponibles :{" "}
-                  {rep().quality_summary.unavailable}
-                </span>
-                <span>
-                  <i class="dot danger" /> Exclus : {rep().quality_summary.excluded}
+                <span class="meta-muted">
+                  {rep().quality_summary.reliable} indicateurs fiables ·{" "}
+                  {rep().quality_summary.conditional} sous réserve
                 </span>
               </div>
-            </section>
-          </>
+              <button
+                type="button"
+                class="btn-secondary no-print"
+                onClick={() => window.print()}
+              >
+                <IconDownload />
+                Imprimer / PDF
+              </button>
+            </div>
+            <p class="lead-text">{cleanBusinessText(rep().readiness_summary)}</p>
+          </section>
         )}
       </Show>
 
-      <Show when={headlineMetrics().length > 0}>
-        <section class="section-block">
-          <div class="section-heading">
-            <div>
-              <h2>Indicateurs clés — Exercice {props.fiscalYear}</h2>
-              <span class="section-caption">
-                Sélection due diligence (rentabilité, cash, solvabilité) · calculs déterministes Python
-              </span>
-            </div>
-            <button
-              type="button"
-              class="link-button"
-              onClick={() => props.onOpenMetrics()}
-            >
-              Tous les indicateurs ({props.metrics.length}) →
-            </button>
-          </div>
-          <div class="kpi-grid">
-            <For each={headlineMetrics()}>
-              {(metric) => (
-                <article class="kpi-card">
-                  <div class="kpi-top">
-                    <span class="kpi-code">
-                      {metric.metric_code.replaceAll("_", " ")}
+      <Show when={summaryKpis().length > 0}>
+        <section
+          class="kpi-strip"
+          aria-label={`Indicateurs clés ${props.fiscalYear}`}
+        >
+          <For each={summaryKpis()}>
+            {({ current, deltaText, deltaSign }) => (
+              <div class="kpi-cell">
+                <div class="kpi-cell-head">
+                  <span class="kpi-label">{current.label}</span>
+                  <Show when={current.quality_status !== "reliable"}>
+                    <span class={`inline-quality ${qualityTone(current.quality_status)}`}>
+                      {qualityLabel(current.quality_status)}
                     </span>
-                    <span class={`quality-badge ${qualityTone(metric.quality_status)}`}>
-                      {qualityLabel(metric.quality_status)}
+                  </Show>
+                </div>
+                <div class="kpi-number">
+                  {formatMetricValue(current.value, current.unit)}
+                </div>
+                <div class="kpi-sub">
+                  <span>Exercice {props.fiscalYear}</span>
+                  <Show when={deltaText}>
+                    <span
+                      class="kpi-delta"
+                      classList={{
+                        pos: deltaSign === "pos",
+                        neg: deltaSign === "neg",
+                      }}
+                    >
+                      {deltaText}
                     </span>
-                  </div>
-                  <h3>{metric.label}</h3>
-                  <div class="kpi-value">
-                    {formatMetricValue(metric.value, metric.unit)}
-                  </div>
-                  <div class="kpi-foot">
-                    <span>
-                      {metric.source_observation_ids.length} obs. source
-                    </span>
-                    <Show when={metric.quality_notes}>
-                      <span class="quality-note" title={metric.quality_notes}>
-                        ⓘ Réserve
-                      </span>
-                    </Show>
-                  </div>
-                </article>
-              )}
-            </For>
-          </div>
+                  </Show>
+                </div>
+              </div>
+            )}
+          </For>
         </section>
       </Show>
 
+      <FinancialChart
+        allMetrics={props.allMetrics.length ? props.allMetrics : props.metrics}
+        fiscalYears={props.fiscalYears}
+      />
+
       <Show when={props.report}>
-        {(rep) => (
-          <div class="findings-columns">
-            <FindingGroup
-              title="Points d’investigation prioritaires"
-              subtitle="Éléments nécessitant vérification avant toute décision d’investissement"
-              tone="danger"
-              items={rep().further_investigations}
-              onAsk={props.onOpenQa}
-            />
-            <FindingGroup
-              title="Divergences résultat comptable / trésorerie"
-              subtitle="Écarts entre performance comptable et génération de cash"
-              tone="caution"
-              items={rep().accounting_cash_divergences}
-              onAsk={props.onOpenQa}
-            />
-            <FindingGroup
-              title="Dégradations & ruptures de tendance"
-              subtitle="Signaux baissiers et inflexions majeures entre exercices"
-              tone="warn"
-              items={[...rep().deteriorations, ...rep().trend_breaks]}
-              onAsk={props.onOpenQa}
-            />
-            <FindingGroup
-              title="Points forts & mouvements inhabituels"
-              subtitle="Améliorations mesurées et variations atypiques à contextualiser"
-              tone="ok"
-              items={[...rep().improvements, ...rep().unusual_movements]}
-              onAsk={props.onOpenQa}
-            />
+        <section class="editorial-section" aria-label="Points d'attention prioritaires">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">Points d’attention prioritaires</h2>
+              <p class="section-subtitle">
+                Trois éléments majeurs à examiner avant décision d’investissement.
+              </p>
+            </div>
+            <div class="section-links">
+              <button type="button" class="btn-ghost" onClick={() => props.onOpenMetrics()}>
+                États & Ratios <IconArrowRight />
+              </button>
+              <button type="button" class="btn-ghost" onClick={() => props.onOpenFindings()}>
+                Voir tout le registre <IconArrowRight />
+              </button>
+            </div>
           </div>
-        )}
+
+          <Show
+            when={priorityFindings().length > 0}
+            fallback={
+              <p class="empty-note">
+                Aucun point d’investigation prioritaire relevé sur les exercices disponibles.
+              </p>
+            }
+          >
+            <ul class="editorial-list">
+              <For each={priorityFindings()}>
+                {(item) => (
+                  <li class="editorial-row">
+                    <div class="editorial-row-main">
+                      <div class="editorial-row-top">
+                        <span class={`tag-minimal tone-${item.tone}`}>
+                          {item.categoryLabel}
+                        </span>
+                        <span class="row-years">
+                          {item.fiscal_years.join(" – ")}
+                        </span>
+                      </div>
+                      <h3 class="row-title">{cleanBusinessText(item.title)}</h3>
+                      <p class="row-desc">{cleanBusinessText(item.explanation)}</p>
+                    </div>
+                    <div class="editorial-row-side">
+                      <button
+                        type="button"
+                        class="btn-link"
+                        onClick={() =>
+                          props.onOpenQa(`Explique ce constat : ${item.title}`)
+                        }
+                      >
+                        Approfondir <IconArrowRight />
+                      </button>
+                    </div>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
+        </section>
       </Show>
     </div>
-  );
-}
-
-function FindingGroup(props: {
-  title: string;
-  subtitle: string;
-  tone: "danger" | "caution" | "warn" | "ok";
-  items: DueDiligenceFinding[];
-  onAsk: (q: string) => void;
-}) {
-  return (
-    <section class={`finding-panel tone-${props.tone}`}>
-      <div class="finding-panel-head">
-        <div>
-          <h3>{props.title}</h3>
-          <span>{props.subtitle}</span>
-        </div>
-        <span class="count-pill">{props.items.length}</span>
-      </div>
-      <Show
-        when={props.items.length > 0}
-        fallback={<p class="empty-inline">Aucun constat dans cette catégorie.</p>}
-      >
-        <div class="finding-list">
-          <For each={props.items.slice(0, 6)}>
-            {(item) => (
-              <article class="finding-card">
-                <div class="finding-head">
-                  <strong>{item.title}</strong>
-                  <span class="finding-years">
-                    {item.fiscal_years.join(" → ")}
-                  </span>
-                </div>
-                <p>{item.explanation}</p>
-                <div class="finding-meta">
-                  <div class="obs-tags">
-                    <For each={item.observation_ids.slice(0, 4)}>
-                      {(obs) => <span>{obs}</span>}
-                    </For>
-                    <Show when={item.observation_ids.length > 4}>
-                      <span>+{item.observation_ids.length - 4}</span>
-                    </Show>
-                  </div>
-                  <button
-                    type="button"
-                    class="ask-inline"
-                    onClick={() =>
-                      props.onAsk(`Explique ce constat : ${item.title}`)
-                    }
-                  >
-                    Interroger ↗
-                  </button>
-                </div>
-              </article>
-            )}
-          </For>
-        </div>
-      </Show>
-    </section>
   );
 }

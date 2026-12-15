@@ -1,15 +1,7 @@
-"""Ratios et soldes de liquidité (Phase 3.2 — corrections méthodologiques).
+"""Calcul des ratios et soldes de liquidité.
 
-Corrections intégrées suite à la revue indépendante Phase 3.1 :
-    - Les approximations sur états synthétiques SYSCOHADA (sans ventilation d'échéance
-      < 12 mois de `financial_debt`) ne sont plus présentées comme `current_ratio` /
-      `quick_ratio` standard, mais renommées :
-        * `syscohada_short_term_liquidity_proxy`
-        * `syscohada_quick_liquidity_proxy`
-      avec avertissement explicite sur les trois limites méthodologiques.
-    - Les ratios standard `current_ratio` et `quick_ratio` ne sont calculés que si une
-      observation vérifiée `balance_sheet.short_term_financial_debt` est disponible ;
-      à défaut, ils demeurent `unavailable`.
+Les proxys fondés sur des états SYSCOHADA synthétiques restent distincts des
+ratios standards lorsque les échéances de dette ne sont pas disponibles.
 """
 
 from __future__ import annotations

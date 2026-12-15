@@ -218,5 +218,5 @@ def test_blocking_anomaly_never_marked_reliable():
     # operating_margin utilise B-3 touché par blocking_failure -> JAMAIS reliable !
     assert prof["operating_margin"].quality_status == CONDITIONAL
     assert prof["operating_margin"].metric_value == "8"
-    assert "Anomalie bloquante Phase 2" in prof["operating_margin"].quality_notes
+    assert "Anomalie bloquante" in prof["operating_margin"].quality_notes
     assert "IS-RAO-FY2024-D2024" in prof["operating_margin"].quality_notes

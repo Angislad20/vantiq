@@ -1,13 +1,7 @@
-"""Ratios de solvabilité, d'endettement et analyse pro forma post-distribution (Phase 3.2).
+"""Calcul des ratios de solvabilité et des indicateurs pro forma après distribution.
 
-Ajouts Phase 3.2 :
-    - `pro_forma_post_distribution_equity` : capitaux propres après affectation du résultat
-      et distribution de la prime d'émission (publiés en section 6 pour FY2024), clairement
-      identifiés comme pro forma (et non comme des états financiers ultérieurs réels).
-    - `pro_forma_net_cash_after_distribution` : `(cash_assets - cash_liabilities) - total_distribution`,
-      calculé sous l'hypothèse explicite et documentée que la distribution totale proposée est
-      entièrement financée en trésorerie (sans génération de trésorerie intermédiaire ni nouveau
-      financement), clairement distingué de la trésorerie réelle ultérieure.
+Les indicateurs pro forma restent fondés sur des hypothèses et ne sont pas
+présentés comme des résultats financiers ultérieurs observés.
 """
 
 from __future__ import annotations

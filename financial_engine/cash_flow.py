@@ -1,13 +1,7 @@
-"""Analyse des flux de trésorerie (Phase 3.2 — corrections méthodologiques).
+"""Calcul des indicateurs de flux de trésorerie.
 
-Corrections intégrées suite à la revue indépendante Phase 3.1 :
-    - Renommage de `free_cash_flow` (`operating_cash_flow + investing_cash_flow`) en
-      `cash_flow_before_financing` (sans jamais le qualifier de Free Cash Flow).
-    - Maintien de `free_cash_flow_organic_capex` en `unavailable` tant que les Capex
-      bruts ne sont pas publiés séparément.
-    - Ajout de `ebitda_cash_conversion = operating_cash_flow / ebitda_ebe` (calculé
-      uniquement lorsque `ebitda_ebe > 0`), qualifié explicitement de proxy opérationnel
-      de conversion en trésorerie et non de cycle complet de conversion de trésorerie.
+Les flux d’investissement ne sont pas assimilés à des dépenses d’investissement
+organiques lorsque les états financiers ne les détaillent pas.
 """
 
 from __future__ import annotations

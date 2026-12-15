@@ -1,4 +1,4 @@
-"""Tests exhaustifs des corrections méthodologiques Phase 3.2 (`financial_engine`)."""
+"""Tests exhaustifs des corrections méthodologiques (`financial_engine`)."""
 
 from __future__ import annotations
 
@@ -23,8 +23,8 @@ from financial_engine.tests.helpers import build_dataset, make_obs_row
 
 ROOT = Path(__file__).resolve().parents[2]
 CLEAN_CSV = ROOT / "data" / "processed" / "validation" / "filtisac_financial_data_clean.csv"
-PHASE3_CSV = ROOT / "archive" / "phase3_v1" / "financial_metrics.csv"
-PHASE3_REPORT = ROOT / "archive" / "phase3_v1" / "financial_analysis_report.md"
+ARCHIVED_METRICS_CSV = ROOT / "archive" / "phase3_v1" / "financial_metrics.csv"
+ARCHIVED_ANALYSIS_REPORT = ROOT / "archive" / "phase3_v1" / "financial_analysis_report.md"
 
 
 def _by_code(records):
@@ -320,10 +320,10 @@ def test_missing_data_and_zero_denominators():
     assert prof["operating_roa"].metric_value == ""
 
 
-def test_filtisac_phase3_2_end_to_end_determinism_and_phase3_preservation(tmp_path: Path):
-    # Empreintes des livrables Phase 3 originaux avant exécution
-    h_p3_csv_before = hashlib.sha256(PHASE3_CSV.read_bytes()).hexdigest()
-    h_p3_rep_before = hashlib.sha256(PHASE3_REPORT.read_bytes()).hexdigest()
+def test_filtisac_analysis_end_to_end_determinism_and_historical_preservation(tmp_path: Path):
+    # Empreintes des livrables originaux avant exécution
+    metrics_hash_before = hashlib.sha256(ARCHIVED_METRICS_CSV.read_bytes()).hexdigest()
+    report_hash_before = hashlib.sha256(ARCHIVED_ANALYSIS_REPORT.read_bytes()).hexdigest()
 
     csv1, rep1 = tmp_path / "m1.csv", tmp_path / "r1.md"
     csv2, rep2 = tmp_path / "m2.csv", tmp_path / "r2.md"
@@ -334,9 +334,9 @@ def test_filtisac_phase3_2_end_to_end_determinism_and_phase3_preservation(tmp_pa
     assert csv1.read_bytes() == csv2.read_bytes()
     assert rep1.read_bytes() == rep2.read_bytes()
 
-    # Préservation des fichiers Phase 3 originaux
-    assert hashlib.sha256(PHASE3_CSV.read_bytes()).hexdigest() == h_p3_csv_before
-    assert hashlib.sha256(PHASE3_REPORT.read_bytes()).hexdigest() == h_p3_rep_before
+    # Préservation des fichiers originaux
+    assert hashlib.sha256(ARCHIVED_METRICS_CSV.read_bytes()).hexdigest() == metrics_hash_before
+    assert hashlib.sha256(ARCHIVED_ANALYSIS_REPORT.read_bytes()).hexdigest() == report_hash_before
 
     idx = {(r.metric_code, r.fiscal_year): r for r in recs}
 

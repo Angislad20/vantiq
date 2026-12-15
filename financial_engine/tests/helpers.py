@@ -1,4 +1,4 @@
-"""Fabrique déterministe d'observations synthétiques pour les tests Phase 3.2."""
+"""Fabrique déterministe d'observations synthétiques pour les tests."""
 
 from __future__ import annotations
 

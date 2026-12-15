@@ -105,12 +105,10 @@ def evaluate_inputs_quality(
     """Qualifie les entrées d'un indicateur avant ou après calcul arithmétique.
 
     Ordre de priorité :
-        1. `excluded` : unité non confirmée / isolée ou mélange de natures d'unités.
-        2. `unavailable` : observation absente ou cellule vide/tiret non imputée.
-        3. `conditional` : anomalie bloquante Phase 2 (jamais `reliable`), écart mineur,
-           statut `needs_review`, source comparative seule, précisions mixtes ou
-           condition méthodologique explicite.
-        4. `reliable` : toutes les observations sont primaires, confirmées, revues et sans écart.
+    1. `excluded` pour une unité non confirmée ou un mélange d'unités.
+    2. `unavailable` pour une observation absente ou une cellule vide.
+    3. `conditional` pour une anomalie, une revue requise ou une réserve documentée.
+    4. `reliable` lorsque toutes les observations sont confirmées et sans réserve.
     """
     all_selections = numerator_selections + denominator_selections
     exclusion_reasons: list[str] = []
@@ -170,7 +168,7 @@ def evaluate_inputs_quality(
             is_conditional = True
             checks_txt = ", ".join(obs.substantive_flagged_checks) or "blocking_failure"
             notes.append(
-                f"Anomalie bloquante Phase 2 sur {obs.observation_id} ({obs.statement}.{obs.metric_code}, "
+                f"Anomalie bloquante sur {obs.observation_id} ({obs.statement}.{obs.metric_code}, "
                 f"FY{obs.fiscal_year}) [{checks_txt}] : indicateur non fiable sans justification, "
                 "maintenu à titre conditionnel sans arbitrage."
             )
@@ -178,7 +176,7 @@ def evaluate_inputs_quality(
             is_conditional = True
             checks_txt = ", ".join(obs.substantive_flagged_checks) or "minor_difference"
             notes.append(
-                f"Écart mineur Phase 2 sur {obs.observation_id} ({obs.statement}.{obs.metric_code}, "
+                f"Écart mineur sur {obs.observation_id} ({obs.statement}.{obs.metric_code}, "
                 f"FY{obs.fiscal_year}) [{checks_txt}]."
             )
         elif obs.verification_status == "needs_review":

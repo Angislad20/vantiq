@@ -1,11 +1,7 @@
-"""Couche déterministe d'analyse financière et génération du rapport Phase 3.2.
+"""Analyse financière déterministe et génération de rapports sourcés.
 
-Intègre l'ensemble des corrections méthodologiques Phase 3.2 :
-    - utilisation des libellés corrigés (`cash_flow_before_financing`,
-      `syscohada_short_term_liquidity_proxy`, `syscohada_quick_liquidity_proxy`) ;
-    - comparaison explicite `roa` vs `operating_roa` et `ordinary_roa` ;
-    - section dédiée à l'analyse pro forma post-distribution (sans la présenter
-      comme des états financiers ultérieurs réels).
+Les indicateurs pro forma sont distingués des résultats publiés et restent
+explicitement conditionnels aux hypothèses utilisées.
 """
 
 from __future__ import annotations
@@ -83,7 +79,7 @@ class AnalysisFinding:
 
 @dataclass(frozen=True)
 class EntityAnalysis:
-    """Résultat complet de l'analyse financière d'une entité (Phase 3.2)."""
+    """Résultat complet de l'analyse financière d'une entité."""
 
     entity_id: str
     entity_name: str
@@ -590,7 +586,7 @@ def analyze_entity(
         for r in metrics
         if r.entity_id == entity_id
         and r.quality_status == CONDITIONAL
-        and "Anomalie bloquante Phase 2" in r.quality_notes
+        and "Anomalie bloquante" in r.quality_notes
     ]
     if blocking_recs:
         by_fy: dict[int, list[MetricRecord]] = {}
@@ -605,7 +601,7 @@ def analyze_entity(
                     fiscal_years=(fy,),
                     metric_codes=tuple(dict.fromkeys(r.metric_code for r in recs)),
                     observation_ids=_rec_obs_ids(*recs),
-                    title=f"Indicateurs {fy} affectés par une anomalie bloquante Phase 2 ({len(recs)} {noun})",
+                    title=f"Indicateurs {fy} affectés par une anomalie bloquante ({len(recs)} {noun})",
                     explanation=(
                         f"Classés `conditional` (jamais `reliable`) : {', '.join(r.metric_code for r in recs)}."
                     ),
@@ -688,15 +684,15 @@ def build_markdown_report(
     all_metrics: list[MetricRecord],
     analyses: list[EntityAnalysis],
 ) -> str:
-    """Génère `financial_analysis_report_phase3_2.md` de manière 100 % déterministe."""
+    """Génère `financial_analysis_report.md` de manière déterministe."""
     counts = Counter(m.quality_status for m in all_metrics)
     lines: list[str] = [
-        "# VANTIQ — Phase 3.2 : Rapport d'analyse financière (méthodologie corrigée)",
+        "# Rapport d’analyse financière",
         "",
         "> Généré automatiquement par `financial_engine` à partir de `filtisac_financial_data_clean.csv`. "
-        "Intègre les corrections méthodologiques approuvées en Phase 3.1 sans altérer les fichiers Phase 1–3.",
+        "Les indicateurs sont calculés à partir des observations financières structurées.",
         "",
-        "## 1. Bilan global de qualité des indicateurs (Phase 3.2)",
+        "## 1. Qualité des indicateurs",
         "",
         f"- **Indicateurs évalués au total :** **{len(all_metrics)}**",
         "",
@@ -707,7 +703,7 @@ def build_markdown_report(
                     f"`{RELIABLE}`",
                     str(counts.get(RELIABLE, 0)),
                     (
-                        "Entrées primaires confirmées, revues, sans anomalie Phase 2, "
+                        "Entrées primaires confirmées, revues, sans anomalie, "
                         "sans distorsion HAO et sans réserve de périmètre."
                     ),
                 ],
@@ -715,7 +711,7 @@ def build_markdown_report(
                     f"`{CONDITIONAL}`",
                     str(counts.get(CONDITIONAL, 0)),
                     (
-                        "Calculable mais assorti d'une réserve explicite (anomalie Phase 2, "
+                        "Calculable mais assorti d'une réserve explicite (anomalie, "
                         "distorsion HAO, comparatif 2021, proxy SYSCOHADA ou pro forma)."
                     ),
                 ],

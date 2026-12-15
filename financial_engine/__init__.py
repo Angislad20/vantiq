@@ -1,4 +1,4 @@
-"""VANTIQ — Phase 3.2 : Financial Analysis Engine (v3 — Methodological Corrections)."""
+"""VANTIQ deterministic financial analysis engine."""
 
 from __future__ import annotations
 

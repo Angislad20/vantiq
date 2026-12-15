@@ -1,4 +1,4 @@
-"""Chargement et sélection déterministe des observations normalisées (Phase 2).
+"""Chargement et sélection déterministe des observations normalisées.
 
 Ce module lit exclusivement `filtisac_financial_data_clean.csv` (ou tout DataFrame
 conforme à son schéma) sans jamais modifier les montants originaux ni imputer de zéro.
@@ -71,7 +71,7 @@ def _parse_optional_decimal(raw: str, field_name: str, obs_id: str) -> Decimal |
 
 @dataclass(frozen=True)
 class Observation:
-    """Observation immuable issue de la couche normalisée Phase 2."""
+    """Observation immuable issue de la couche normalisée."""
 
     observation_id: str
     entity_id: str
@@ -124,7 +124,7 @@ class Observation:
 
     @property
     def substantive_flagged_checks(self) -> tuple[str, ...]:
-        """Contrôles Phase 2 signalés hors simples absences de 2e document (`XD-SINGLE-*`) ou de signe sur vide."""
+        """Contrôles signalés hors simples absences de 2e document (`XD-SINGLE-*`) ou de signe sur vide."""
         out: list[str] = []
         for cid in self.flagged_check_ids:
             if cid.startswith("XD-SINGLE-"):

@@ -30,6 +30,11 @@ htmlcov/
 Thumbs.db
 *.log
 
+# Frontend dependencies and build output
+web/node_modules/
+web/dist/
+web/.vite/
+
 # Superseded implementation and generated historical exports
 /archive/phase3_v1/
 /archive/phase2_1/phase2_1_targeted_observations.csv

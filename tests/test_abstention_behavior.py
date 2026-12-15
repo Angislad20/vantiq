@@ -1,7 +1,7 @@
 """Offline diagnostics for difficult synthetic generation contexts.
 
 These tests exercise only the versioned synthetic benchmark fixtures. They do
-not call Ollama and do not persist prompts, drafts, or financial values.
+not call external providers and do not persist prompts, drafts, or financial values.
 """
 
 from __future__ import annotations

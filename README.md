@@ -17,7 +17,7 @@ Son principe fondamental est strict : **aucun modèle de langage ne calcule, ne 
 - **Contrôles comptables et détection d’anomalies** : vérifie l’équilibre bilanciel, les sous-totaux, la concordance de trésorerie et la dominance des éléments exceptionnels (HAO) sans jamais masquer une incohérence ni convertir une cellule vide en zéro.
 - **Intelligence documentaire traçable** : ingère les états financiers PDF (texte natif et OCR), découpe les sections/tableaux en unités traçables et indexe séparément les **documents primaires publiés** et les **constats analytiques**.
 - **Assistant Q&A sourcé et contrôlé** : répond aux questions d’analyste en français ou en anglais en vérifiant mécaniquement chaque valeur, signe, unité et citation avant affichage, et s’abstient explicitement lorsque les preuves manquent.
-- **Fournisseurs IA interchangeables** : la couche de génération est découplée du cœur métier. Basculer entre la synthèse déterministe gratuite (sans LLM), un modèle local (**Ollama**) ou une API cloud (**OpenAI**, **Anthropic**) ne demande qu’une variable d’environnement.
+- **Fournisseurs IA interchangeables** : la couche de génération est découplée du cœur métier. Basculer entre la synthèse déterministe sans coût externe ou une API cloud (**OpenAI**, **Anthropic**) ne demande qu’une variable d’environnement.
 
 ---
 
@@ -29,7 +29,7 @@ Son principe fondamental est strict : **aucun modèle de langage ne calcule, ne 
 | `document_intelligence/` | Inventaire PDF, extraction native/OCR, segmentation documentaire et recherche lexicale à double index. |
 | `financial_qa/` | Classification des questions, routage des sources, détection des contradictions/lacunes et construction de l’`EvidencePackage`. |
 | `multilingual_v1/` | Détection linguistique FR/EN et terminologie financière contrôlée. |
-| `financial_generation/` | Contrats de contexte, adaptateurs fournisseurs (`deterministic`, `ollama`, `openai`, `anthropic`, `fake`), validation des sorties et rendu déterministe des citations. |
+| `financial_generation/` | Contrats de contexte, adaptateurs fournisseurs (`deterministic`, `openai`, `anthropic`, `fake`), validation des sorties et rendu déterministe des citations. |
 | `vantiq_app/` | Service applicatif orchestrant l’analyse, les métriques et la chaîne Q&A. |
 | `vantiq_api/` | API REST versionnée (`/api/v1/health`, `/companies`, `/metrics`, `/due-diligence`, `/questions`). |
 | `web/` | Espace analyste interactif (synthèse décisionnelle, comparatif multi-exercices, assistant Q&A sourcé) testé avec Jest. |
@@ -81,8 +81,7 @@ Tous les fournisseurs respectent le même contrat strict (`BaseLLMProvider`). Vo
 
 | Valeur `VANTIQ_LLM_PROVIDER` | Usage | Variables clés |
 | --- | --- | --- |
-| `deterministic` | Synthèse locale gratuite, instantanée et 100 % sourcée (idéal démo / PC modeste) | Aucune |
-| `ollama` | Inférence locale via serveur Ollama | `VANTIQ_OLLAMA_MODEL`, `VANTIQ_OLLAMA_BASE_URL` |
+| `deterministic` | Synthèse locale sans coût API, instantanée et 100 % sourcée | Aucune |
 | `openai` | OpenAI Responses API (opt-in, facturé à l’usage) | `OPENAI_API_KEY`, `VANTIQ_OPENAI_MODEL` |
 | `anthropic` | Anthropic Messages API (opt-in, facturé à l’usage) | `ANTHROPIC_API_KEY`, `VANTIQ_ANTHROPIC_MODEL` |
 | `fake` | Provider strict pour tests unitaires sans réseau | Aucune |
@@ -109,4 +108,3 @@ cd web && npm test && npm run build
 - **Données locales exclues de Git** : `data/` n’est pas distribué dans le dépôt public ; un clone propre nécessite de fournir les extractions attendues sous `data/processed/`.
 - **Usage local uniquement** : l’API et l’interface n’incluent pas encore d’authentification ni de contrôle d’accès multi-utilisateurs ; ne pas exposer publiquement en l’état.
 - **Revue humaine requise** : les contrôles mécaniques garantissent l’intégrité des montants et des citations, mais ne remplacent pas le jugement d’un analyste financier en comité d’investissement.
-- **Pilote Ollama sur CPU** : les benchmarks locaux (`qwen3:4b-instruct`) montrent une latence élevée (~31–34 s) et un taux de rendu partiel ; le mode `deterministic` ou une API cloud reste préférable pour un usage interactif fluide.

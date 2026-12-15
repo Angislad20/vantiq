@@ -2,25 +2,34 @@ import {
   For,
   Show,
   createEffect,
+  createMemo,
   createSignal,
   onCleanup,
   onMount,
 } from "solid-js";
 import {
   api,
-  apiDocsUrl,
   type Answer,
   type Company,
   type DueDiligenceReport,
   type Health,
   type Metric,
 } from "./api";
+import { DocumentsView } from "./components/DocumentsView";
 import { ExecutiveSummaryView } from "./components/ExecutiveSummaryView";
+import { FindingsView } from "./components/FindingsView";
+import {
+  IconAlert,
+  IconDocument,
+  IconOverview,
+  IconSearch,
+  IconTable,
+} from "./components/Icons";
 import { MetricsView } from "./components/MetricsView";
 import { QaAssistantView } from "./components/QaAssistantView";
 import { providerLabel } from "./format";
 
-type TabId = "overview" | "metrics" | "qa";
+type TabId = "overview" | "metrics" | "findings" | "documents" | "qa";
 
 function App() {
   const [activeTab, setActiveTab] = createSignal<TabId>("overview");
@@ -36,6 +45,7 @@ function App() {
     "auto" | "fr" | "en"
   >("auto");
   const [answer, setAnswer] = createSignal<Answer | null>(null);
+  const [history, setHistory] = createSignal<Answer[]>([]);
   const [loading, setLoading] = createSignal(false);
   const [pageLoading, setPageLoading] = createSignal(true);
   const [error, setError] = createSignal("");
@@ -43,6 +53,10 @@ function App() {
   const selectedCompany = () =>
     companies().find((item) => item.entity_id === entityId());
   const fiscalYears = () => selectedCompany()?.fiscal_years ?? [];
+
+  const investigationCount = createMemo(
+    () => report()?.further_investigations.length ?? 0,
+  );
 
   onMount(async () => {
     const [healthResult, companyResult] = await Promise.allSettled([
@@ -77,9 +91,7 @@ function App() {
     Promise.allSettled([api.dueDiligence(company), api.allMetrics(company)]).then(
       ([ddResult, allMetricsResult]) => {
         if (!current) return;
-        if (ddResult.status === "fulfilled") {
-          setReport(ddResult.value);
-        }
+        if (ddResult.status === "fulfilled") setReport(ddResult.value);
         if (allMetricsResult.status === "fulfilled") {
           setAllMetrics(allMetricsResult.value);
         }
@@ -127,11 +139,15 @@ function App() {
     if (!text || loading()) return;
     setLoading(true);
     setError("");
-    setAnswer(null);
     try {
       const currentLang = responseLanguage();
       const lang = currentLang === "auto" ? undefined : currentLang;
-      setAnswer(await api.ask(text, lang));
+      const result = await api.ask(text, lang);
+      setAnswer(result);
+      setHistory((prev) => [
+        result,
+        ...prev.filter((item) => item.request_id !== result.request_id),
+      ]);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -139,165 +155,196 @@ function App() {
     }
   }
 
-  const pageSubtitle = () => {
+  const sectionMeta = () => {
     if (activeTab() === "overview") {
-      return "Synthèse de due diligence financière, signaux d’alerte et fiabilité des états financiers.";
+      return {
+        label: "Synthèse",
+        subtitle:
+          "Lecture exécutive de la performance financière, de la structure bilancielle et des points prioritaires.",
+      };
     }
     if (activeTab() === "metrics") {
-      return "Comparatif multi-exercices et détail des ratios financiers par catégorie.";
+      return {
+        label: "États & Ratios",
+        subtitle:
+          "Indicateurs multi-exercices regroupés par nature financière avec variations annuelles et provenance.",
+      };
     }
-    return "Interrogez les états financiers avec traçabilité complète des valeurs et des sources.";
+    if (activeTab() === "findings") {
+      return {
+        label: "Risques & Audit",
+        subtitle:
+          "Couverture de fiabilité et registre structuré des investigations, risques et constats d’évolution.",
+      };
+    }
+    if (activeTab() === "documents") {
+      return {
+        label: "Documents",
+        subtitle:
+          "États financiers officiels rattachés au dossier et couverture des indicateurs associés.",
+      };
+    }
+    return {
+      label: "Recherche & Sources",
+      subtitle:
+        "Interrogation directe du dossier financier avec contrôle systématique des montants et citations.",
+    };
   };
 
   return (
-    <div class="app-shell">
+    <div class="shell">
       <aside class="sidebar">
-        <a
-          class="brand"
-          href="#overview"
-          aria-label="VANTIQ, accueil"
-          onClick={(e) => {
-            e.preventDefault();
-            setActiveTab("overview");
-          }}
-        >
-          <span class="brand-mark">V</span>
-          <span class="brand-name">
-            VANTIQ<span>.</span>
-          </span>
-        </a>
-
-        <div class="workspace-label">DUE DILIGENCE FINANCIÈRE</div>
-        <nav class="side-nav" aria-label="Navigation principale">
-          <button
-            type="button"
-            class="nav-item"
-            classList={{ active: activeTab() === "overview" }}
-            onClick={() => setActiveTab("overview")}
+        <div class="sidebar-top">
+          <a
+            class="brand"
+            href="#overview"
+            aria-label="VANTIQ, accueil"
+            onClick={(e) => {
+              e.preventDefault();
+              setActiveTab("overview");
+            }}
           >
-            <span class="nav-icon">◈</span>
-            <span>Synthèse décisionnelle</span>
-          </button>
-          <button
-            type="button"
-            class="nav-item"
-            classList={{ active: activeTab() === "metrics" }}
-            onClick={() => setActiveTab("metrics")}
-          >
-            <span class="nav-icon">▦</span>
-            <span>Indicateurs & comparatif</span>
-          </button>
-          <button
-            type="button"
-            class="nav-item"
-            classList={{ active: activeTab() === "qa" }}
-            onClick={() => setActiveTab("qa")}
-          >
-            <span class="nav-icon">⌕</span>
-            <span>Assistant Q&A sourcé</span>
-          </button>
-        </nav>
+            <span class="brand-mark">V</span>
+            <div>
+              <span class="brand-name">VANTIQ</span>
+              <span class="brand-sub">Due Diligence Financière</span>
+            </div>
+          </a>
 
-        <div class="sidebar-spacer" />
+          <Show when={companies().length > 0}>
+            <div class="dossier-selector" aria-label="Dossier actif">
+              <label class="side-field">
+                <span>Dossier</span>
+                <select
+                  aria-label="Société cible"
+                  value={entityId()}
+                  onChange={(e) => selectCompany(e.currentTarget.value)}
+                >
+                  <For each={companies()}>
+                    {(company) => (
+                      <option value={company.entity_id}>{company.name}</option>
+                    )}
+                  </For>
+                </select>
+              </label>
 
-        <div class="trust-card">
-          <div class="trust-icon">✓</div>
-          <div>
-            <strong>Calculs déterministes</strong>
-            <p>
-              Les ratios sont calculés en Python (`Decimal`) ; aucun LLM ne modifie les
-              montants publiés.
-            </p>
-          </div>
+              <label class="side-field">
+                <span>Exercice de référence</span>
+                <select
+                  aria-label="Exercice de référence"
+                  value={fiscalYear()}
+                  onChange={(e) => setFiscalYear(Number(e.currentTarget.value))}
+                >
+                  <For each={fiscalYears()}>
+                    {(year) => <option value={year}>{year}</option>}
+                  </For>
+                </select>
+              </label>
+            </div>
+          </Show>
+
+          <nav class="nav" aria-label="Navigation principale">
+            <button
+              type="button"
+              class="nav-link"
+              classList={{ active: activeTab() === "overview" }}
+              onClick={() => setActiveTab("overview")}
+            >
+              <IconOverview />
+              <span>Synthèse</span>
+            </button>
+            <button
+              type="button"
+              class="nav-link"
+              classList={{ active: activeTab() === "metrics" }}
+              onClick={() => setActiveTab("metrics")}
+            >
+              <IconTable />
+              <span>États & Ratios</span>
+            </button>
+            <button
+              type="button"
+              class="nav-link"
+              classList={{ active: activeTab() === "findings" }}
+              onClick={() => setActiveTab("findings")}
+            >
+              <IconAlert />
+              <span>Risques & Audit</span>
+              <Show when={investigationCount() > 0}>
+                <span class="nav-count">{investigationCount()}</span>
+              </Show>
+            </button>
+            <button
+              type="button"
+              class="nav-link"
+              classList={{ active: activeTab() === "documents" }}
+              onClick={() => setActiveTab("documents")}
+            >
+              <IconDocument />
+              <span>Documents</span>
+            </button>
+            <button
+              type="button"
+              class="nav-link"
+              classList={{ active: activeTab() === "qa" }}
+              onClick={() => setActiveTab("qa")}
+            >
+              <IconSearch />
+              <span>Recherche & Sources</span>
+            </button>
+          </nav>
         </div>
 
-        <div class="sidebar-footer">
-          <span
-            class="status-dot"
-            classList={{ online: health()?.status === "ready" }}
-          />
-          <span>
-            {health()?.status === "ready"
-              ? "API opérationnelle"
-              : "API indisponible"}
-          </span>
-          <span class="footer-version">v1.0</span>
+        <div class="sidebar-bottom">
+          <div class="sys-row">
+            <span
+              class="sys-dot"
+              classList={{ online: health()?.status === "ready" }}
+            />
+            <span>
+              {health()?.status === "ready"
+                ? "Données synchronisées"
+                : "Service hors ligne"}
+            </span>
+          </div>
+          <div class="sys-provider">
+            {providerLabel(health()?.generation_provider)}
+          </div>
         </div>
       </aside>
 
-      <main class="main-content">
-        <header class="topbar">
-          <div class="breadcrumb">
-            <span>VANTIQ</span>
-            <span class="slash">/</span>
-            <span>
-              {activeTab() === "overview"
-                ? "Synthèse décisionnelle"
-                : activeTab() === "metrics"
-                  ? "Indicateurs financiers"
-                  : "Assistant Q&A"}
-            </span>
-          </div>
-          <div class="topbar-right">
-            <span
-              class="provider-chip"
-              title={
-                health()?.generation_model
-                  ? `Modèle : ${health()?.generation_model}`
-                  : ""
-              }
-            >
-              <span class="provider-dot" />
-              {providerLabel(health()?.generation_provider)}
-            </span>
-            <a
-              class="docs-link"
-              href={apiDocsUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              API Docs ↗
-            </a>
-          </div>
-        </header>
-
-        <div class="content-wrap">
-          <section class="page-heading">
-            <div>
-              <div class="eyebrow">ANALYSE D’INVESTISSEMENT · ÉTATS FINANCIERS</div>
-              <h1>{selectedCompany()?.name ?? "Analyse d’entreprise"}</h1>
-              <p>{pageSubtitle()}</p>
+      <main class="workspace">
+        <div class="workspace-inner">
+          <header class="page-header">
+            <div class="crumb">
+              <span>{selectedCompany()?.name ?? "Dossier financier"}</span>
+              <Show when={fiscalYear() > 0}>
+                <span>/</span>
+                <span>Exercice {fiscalYear()}</span>
+              </Show>
+              <span>/</span>
+              <strong>{sectionMeta().label}</strong>
             </div>
-            <div class="data-status">
-              <span
-                class="status-dot"
-                classList={{ online: health()?.status === "ready" }}
-              />
-              <span>
-                {selectedCompany()
-                  ? `${fiscalYears().length} exercices chargés`
-                  : "En attente du corpus local"}
-              </span>
-            </div>
-          </section>
+            <h1>{sectionMeta().label}</h1>
+            <p class="page-subtitle">{sectionMeta().subtitle}</p>
+          </header>
 
           <Show when={error()}>
-            <div class="alert" role="alert">
-              <span class="alert-symbol">!</span>
+            <div class="error-bar" role="alert">
               <span>{error()}</span>
               <button
                 type="button"
-                class="alert-close"
+                class="btn-link"
                 onClick={() => setError("")}
                 aria-label="Fermer"
               >
-                ×
+                Fermer
               </button>
             </div>
           </Show>
 
           <Show when={pageLoading()}>
-            <div class="loading-state">
+            <div class="loading-box">
               <span class="spinner" /> Chargement du dossier financier…
             </div>
           </Show>
@@ -306,60 +353,40 @@ function App() {
             when={!pageLoading() && companies().length > 0}
             fallback={!pageLoading() ? <EmptyWorkspace /> : null}
           >
-            <section class="filter-panel" aria-label="Périmètre d’analyse">
-              <div class="filter-intro">
-                <span class="filter-icon">◈</span>
-                <div>
-                  <strong>Périmètre d’analyse</strong>
-                  <span>Sélectionnez la société cible et l’exercice de référence</span>
-                </div>
-              </div>
-              <div class="filter-controls">
-                <label class="select-field">
-                  <span>SOCIÉTÉ CIBLE</span>
-                  <select
-                    value={entityId()}
-                    onChange={(event) => selectCompany(event.currentTarget.value)}
-                  >
-                    <For each={companies()}>
-                      {(company) => (
-                        <option value={company.entity_id}>{company.name}</option>
-                      )}
-                    </For>
-                  </select>
-                </label>
-                <label class="select-field year-field">
-                  <span>EXERCICE</span>
-                  <select
-                    value={fiscalYear()}
-                    onChange={(event) =>
-                      setFiscalYear(Number(event.currentTarget.value))
-                    }
-                  >
-                    <For each={fiscalYears()}>
-                      {(year) => <option value={year}>{year}</option>}
-                    </For>
-                  </select>
-                </label>
-              </div>
-            </section>
-
             <Show when={activeTab() === "overview"}>
               <ExecutiveSummaryView
                 report={report()}
                 metrics={metrics()}
+                allMetrics={allMetrics()}
                 fiscalYear={fiscalYear()}
+                fiscalYears={fiscalYears()}
                 onOpenQa={openQaWithPreset}
                 onOpenMetrics={() => setActiveTab("metrics")}
+                onOpenFindings={() => setActiveTab("findings")}
               />
             </Show>
 
             <Show when={activeTab() === "metrics"}>
               <MetricsView
+                companyName={selectedCompany()?.name ?? "Dossier"}
+                entityId={entityId()}
                 metrics={metrics()}
                 allMetrics={allMetrics()}
                 fiscalYear={fiscalYear()}
                 fiscalYears={fiscalYears()}
+                onOpenQa={openQaWithPreset}
+              />
+            </Show>
+
+            <Show when={activeTab() === "findings"}>
+              <FindingsView report={report()} onOpenQa={openQaWithPreset} />
+            </Show>
+
+            <Show when={activeTab() === "documents"}>
+              <DocumentsView
+                companyName={selectedCompany()?.name ?? "Dossier"}
+                allMetrics={allMetrics().length ? allMetrics() : metrics()}
+                onOpenQa={openQaWithPreset}
               />
             </Show>
 
@@ -372,17 +399,12 @@ function App() {
                 onLanguageChange={setResponseLanguage}
                 loading={loading()}
                 answer={answer()}
+                history={history()}
+                onSelectHistory={setAnswer}
                 onSubmit={submitQuestion}
               />
             </Show>
           </Show>
-
-          <footer class="main-footer">
-            <span>VANTIQ · Due Diligence Financière Sourcée</span>
-            <span>
-              Moteur Python déterministe · Providers LLM interchangeables (Deterministic / Ollama / OpenAI / Anthropic)
-            </span>
-          </footer>
         </div>
       </main>
     </div>
@@ -391,17 +413,11 @@ function App() {
 
 function EmptyWorkspace() {
   return (
-    <section class="empty-workspace">
-      <div class="empty-icon">⌁</div>
-      <div class="eyebrow">ENVIRONNEMENT LOCAL</div>
-      <h2>Le corpus financier n’est pas chargé</h2>
-      <p>
-        VANTIQ nécessite les extractions validées sous <code>data/processed/</code>{" "}
-        pour afficher les sociétés et exécuter l’analyse de due diligence.
+    <section class="empty-panel">
+      <h2>Aucun dossier financier disponible</h2>
+      <p class="section-subtitle">
+        Aucun jeu d’états financiers validés n’est chargé sur cet environnement.
       </p>
-      <a href={apiDocsUrl} target="_blank" rel="noreferrer">
-        Ouvrir la documentation de l’API <span>↗</span>
-      </a>
     </section>
   );
 }

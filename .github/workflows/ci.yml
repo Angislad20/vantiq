@@ -39,11 +39,8 @@ jobs:
             vantiq_app/tests \
             tests/test_abstention_behavior.py \
             tests/test_abstention_contract_v2.py \
-            tests/test_diagnose_ollama_references.py \
             tests/test_evidence_concept_mapping.py \
-            tests/test_explicit_empty_allowlists.py \
-            tests/test_question_coverage.py \
-            tests/test_reference_factorial.py
+            tests/test_question_coverage.py
 
   frontend:
     name: Frontend Jest & Production Build

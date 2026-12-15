@@ -10,7 +10,6 @@ from financial_generation.anthropic_provider import AnthropicProvider, Anthropic
 from financial_generation.contracts import CONTRACT_VERSION, ProviderConfig
 from financial_generation.deterministic_provider import DeterministicProvider
 from financial_generation.fake_provider import FakeProvider
-from financial_generation.ollama_provider import OllamaProvider, OllamaSettings
 from financial_generation.openai_provider import OpenAIProvider, OpenAISettings
 from financial_generation.provider import BaseLLMProvider
 from financial_generation.registry import ProviderRegistry, UnknownProviderError
@@ -51,38 +50,6 @@ def _configure_deterministic(registry: ProviderRegistry, values: Mapping[str, st
         temperature=0.0,
         max_output_tokens=1024,
         timeout_seconds=10.0,
-        max_retries=0,
-        contract_version=CONTRACT_VERSION,
-    )
-
-
-def _configure_ollama(registry: ProviderRegistry, values: Mapping[str, str]) -> ProviderConfig:
-    model_id = values.get("VANTIQ_OLLAMA_MODEL", "").strip()
-    if not model_id:
-        raise ValueError("VANTIQ_OLLAMA_MODEL est requis lorsque Ollama est explicitement sélectionné.")
-    settings = OllamaSettings(
-        base_url=values.get("VANTIQ_OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
-        num_ctx=_env_int(values, "VANTIQ_OLLAMA_NUM_CTX", 2560),
-        num_predict=_env_int(values, "VANTIQ_OLLAMA_NUM_PREDICT", 256),
-        num_batch=_env_int(values, "VANTIQ_OLLAMA_NUM_BATCH", 128),
-    )
-    try:
-        provider = registry.get("ollama")
-    except UnknownProviderError:
-        provider = OllamaProvider(settings)
-        registry.register(provider)
-    if not isinstance(provider, OllamaProvider):
-        raise ValueError("L'identifiant 'ollama' doit désigner OllamaProvider.")
-    if provider.settings != settings:
-        raise ValueError("Le OllamaProvider déjà enregistré ne correspond pas aux paramètres d'environnement.")
-    timeout = _env_float(values, "VANTIQ_OLLAMA_TIMEOUT", 60.0)
-    temperature = _env_float(values, "VANTIQ_OLLAMA_TEMPERATURE", 0.0)
-    return ProviderConfig(
-        provider_id="ollama",
-        model_id=model_id,
-        temperature=temperature,
-        max_output_tokens=settings.num_predict,
-        timeout_seconds=timeout,
         max_retries=0,
         contract_version=CONTRACT_VERSION,
     )
@@ -152,7 +119,6 @@ def _configure_anthropic(registry: ProviderRegistry, values: Mapping[str, str]) 
 _BUILTIN_BUILDERS: dict[str, ProviderBuilder] = {
     "fake": _configure_fake,
     "deterministic": _configure_deterministic,
-    "ollama": _configure_ollama,
     "openai": _configure_openai,
     "anthropic": _configure_anthropic,
 }
@@ -170,10 +136,10 @@ def configure_provider_registry_from_env(
 ) -> ProviderConfig:
     """Register or select a provider; FakeProvider remains the default.
 
-    Built-in providers (``fake``, ``deterministic``, ``ollama``, ``openai``,
-    ``anthropic``) are constructed lazily via ``_BUILTIN_BUILDERS`` only when
-    explicitly selected. API keys stay in the environment and are never copied
-    into ``ProviderConfig``. Custom providers can also be registered by the
+    Built-in providers (``fake``, ``deterministic``, ``openai``, ``anthropic``)
+    are constructed lazily via ``_BUILTIN_BUILDERS`` only when explicitly
+    selected. API keys stay in the environment and are never copied into
+    ``ProviderConfig``. Custom providers can also be registered by the
     application and selected by identifier.
     """
     values = os.environ if environ is None else environ

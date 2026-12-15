@@ -6,6 +6,8 @@ provenance et son statut épistémique.
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -600,6 +602,12 @@ def _detect_contradictions(
     return contradictions
 
 
+def _ascii_id_slug(raw: str, *, fallback: str = "ITEM", max_len: int = 28) -> str:
+    normalized = unicodedata.normalize("NFKD", raw).encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", normalized.upper()).strip("_")[:max_len]
+    return slug or fallback
+
+
 def _detect_missing_information(
     *,
     intent: ClassifiedIntent,
@@ -618,9 +626,10 @@ def _detect_missing_information(
 
     # 1. Entité hors corpus
     if intent.entity_status == "out_of_corpus":
+        entity_slug = _ascii_id_slug(intent.entity, fallback="UNKNOWN")
         add_gap(
             MissingInformationRecord(
-                gap_id=f"GAP-ENTITY-{intent.entity}",
+                gap_id=f"GAP-ENTITY-{entity_slug}",
                 gap_category="out_of_corpus_entity",
                 fiscal_year=None,
                 description=f"L'entité '{intent.entity}' n'existe pas dans le corpus VANTIQ (uniquement FILTISAC_CI).",
@@ -650,7 +659,7 @@ def _detect_missing_information(
 
     # 3. Termes explicitement hors corpus (cours BRVM, effectifs, litiges, etc.)
     for term in intent.unresolved_terms:
-        clean_slug = "".join(ch if ch.isalnum() else "_" for ch in term.upper()).strip("_")[:28]
+        clean_slug = _ascii_id_slug(term, fallback="TERM")
         add_gap(
             MissingInformationRecord(
                 gap_id=f"GAP-TOPIC-{clean_slug}",

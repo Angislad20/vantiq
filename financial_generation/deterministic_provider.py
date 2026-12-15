@@ -56,6 +56,7 @@ class DeterministicProvider:
 
         allowed_evidence_ids = context.allowed_evidence_ids
         claims: list[GeneratedClaim] = []
+        seen_fact_keys: set[tuple[str, str, int | None]] = set()
         primary_evidences = [
             ev
             for ev in context.evidence_references
@@ -72,6 +73,11 @@ class DeterministicProvider:
             )
             if linked_values is None:
                 continue
+            dedup_label = _extract_source_label(evidence.source_text) or evidence.metric_code
+            dedup_val = linked_values[0].exact_value if linked_values else ""
+            fact_key = (dedup_label.lower(), dedup_val, evidence.fiscal_year)
+            if dedup_val and fact_key in seen_fact_keys:
+                continue
             claim = _build_claim_for_evidence(
                 index=len(claims) + 1,
                 evidence=evidence,
@@ -81,6 +87,8 @@ class DeterministicProvider:
                 lang=lang,
             )
             if claim is not None:
+                if dedup_val:
+                    seen_fact_keys.add(fact_key)
                 claims.append(claim)
 
         if not claims:
@@ -217,14 +225,22 @@ def _build_claim_for_evidence(
         )
 
     if evidence.evidence_kind == "published_fact":
+        item_label = _extract_source_label(evidence.source_text)
         scope = f" ({section_label})" if section_label else ""
         if value_refs:
             tokens = ", ".join(f"[[VALUE:{ref}]]" for ref in value_refs)
-            content = (
-                f"Published financial statements{scope}{year_phrase} report {tokens}."
-                if lang == "en"
-                else f"Les états financiers publiés{scope}{year_phrase} indiquent {tokens}."
-            )
+            if item_label:
+                content = (
+                    f"{item_label}{year_phrase} stands at {tokens}."
+                    if lang == "en"
+                    else f"{item_label}{year_phrase} : {tokens}."
+                )
+            else:
+                content = (
+                    f"Published financial statements{scope}{year_phrase} report {tokens}."
+                    if lang == "en"
+                    else f"Les états financiers publiés{scope}{year_phrase} indiquent {tokens}."
+                )
         else:
             content = (
                 f"A published passage{scope}{year_phrase} is available in the primary financial statements."
@@ -309,6 +325,22 @@ def _year_phrase(fiscal_year: int | None, allowed_years: set[str], lang: str) ->
     if year_str not in allowed_years:
         return ""
     return f" in {year_str}" if lang == "en" else f" en {year_str}"
+
+
+def _extract_source_label(source_text: str) -> str:
+    """Extract clean human-readable line-item label from observation source_text."""
+    if ":" not in source_text:
+        return ""
+    head = source_text.split(":", 1)[0].strip()
+    if not head or len(head) > 80 or _DIGIT_RE.search(head):
+        return ""
+    lowered = head.lower()
+    if any(
+        bad in lowered
+        for bad in ("constat", "contrôle", "controle", "contradiction", "information manquante", "filtisac")
+    ):
+        return ""
+    return head
 
 
 def _sanitize_label(raw: str) -> str:

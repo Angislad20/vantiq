@@ -10,11 +10,10 @@ from financial_generation.citation_renderer import CitationRenderingError
 from financial_generation.context_builder import ContextBuilder, ContextBuildResult, QAInput
 from financial_generation.contracts import ANSWERABILITY_NONE, ProviderConfig
 from financial_generation.deterministic_renderer import DeterministicRenderer, FinalFinancialAnswer
-from financial_generation.fake_provider import FakeProvider
-from financial_generation.ollama_provider import OllamaProvider
 from financial_generation.orchestrator import GenerationOrchestrator, GenerationOutcome, default_provider_config
 from financial_generation.output_validator import OutputValidationResult, OutputValidator
 from financial_generation.prompt_manager import PromptManager, PromptTemplate
+from financial_generation.provider import BaseLLMProvider
 from financial_generation.registry import ProviderRegistry
 
 PipelineStatus = Literal[
@@ -39,7 +38,7 @@ class FinancialGenerationResult:
 
 
 class FinancialGenerationPipeline:
-    """Build a budgeted QA context and route only to FakeProvider or local Ollama."""
+    """Build a budgeted QA context and route it through the selected provider."""
 
     def __init__(
         self,
@@ -97,8 +96,8 @@ class FinancialGenerationPipeline:
 
         config = provider_config or default_provider_config()
         provider = self.registry.get(config.provider_id)
-        if not isinstance(provider, (FakeProvider, OllamaProvider)):
-            raise ValueError("Seuls FakeProvider et OllamaProvider local sont autorisés dans cette phase.")
+        if not isinstance(provider, BaseLLMProvider):
+            raise TypeError("Le provider enregistré ne respecte pas BaseLLMProvider.")
         outcome = self.orchestrator.generate(
             built.context,
             provider_config=config,
@@ -162,6 +161,13 @@ class FinancialGenerationPipeline:
                     "prompt_version": prompt.version,
                     "contract_version": audit.contract_version,
                     "duration_ms": audit.duration_ms,
+                    "error_code": outcome.error_code,
+                    "error_field": outcome.error_field,
+                    "failure_stage": outcome.failure_stage,
+                    "rejection_category": outcome.rejection_category,
+                    "done_reason": outcome.done_reason,
+                    "input_tokens": outcome.input_tokens,
+                    "output_tokens": outcome.output_tokens,
                     "final_status": final_status,
                 }
             },

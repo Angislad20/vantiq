@@ -528,6 +528,15 @@ class ProviderResponse:
     response_count: int = 1
     rejected_response_count: int = 0
     provider_elapsed_ms: float | None = None
+    done_reason: str | None = None
+    request_bytes: int | None = None
+    system_prompt_bytes: int | None = None
+    context_payload_bytes: int | None = None
+    schema_bytes: int | None = None
+    estimated_input_tokens: int | None = None
+    input_token_budget: int | None = None
+    output_token_reserve: int | None = None
+    budget_estimate_method: str = ""
 
     def __post_init__(self) -> None:
         _require_text("request_id", self.request_id)
@@ -551,3 +560,19 @@ class ProviderResponse:
             not math.isfinite(self.provider_elapsed_ms) or self.provider_elapsed_ms < 0
         ):
             raise ValueError("provider_elapsed_ms doit être fini et positif ou nul.")
+        if self.done_reason is not None and not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", self.done_reason):
+            raise ValueError("done_reason doit être une métadonnée courte et sûre.")
+        for field_name in (
+            "request_bytes",
+            "system_prompt_bytes",
+            "context_payload_bytes",
+            "schema_bytes",
+            "estimated_input_tokens",
+            "input_token_budget",
+            "output_token_reserve",
+        ):
+            value = getattr(self, field_name)
+            if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
+                raise ValueError(f"{field_name} doit être un entier positif ou None.")
+        if self.budget_estimate_method and not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", self.budget_estimate_method):
+            raise ValueError("budget_estimate_method doit être un identifiant technique court.")

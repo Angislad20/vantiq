@@ -55,6 +55,10 @@ def _pipeline_for(
     return pipeline, provider
 
 
+@pytest.mark.skipif(
+    not (ROOT / "data" / "processed" / "validation" / "filtisac_financial_data_clean.csv").exists(),
+    reason="Local FILTISAC corpus not present in clean clone / CI.",
+)
 def test_context_builder_uses_a_real_filtisac_evidence_package() -> None:
     qa = FinancialQAOrchestrator.from_workspace(ROOT)
     package = qa.process_question("Quel est le chiffre d’affaires de 2024 ?", question_id="REAL-REVENUE")
@@ -74,6 +78,10 @@ def test_context_builder_uses_a_real_filtisac_evidence_package() -> None:
     assert built.budget_report.budget_respected
 
 
+@pytest.mark.skipif(
+    not (ROOT / "data" / "processed" / "validation" / "filtisac_financial_data_clean.csv").exists(),
+    reason="Local FILTISAC corpus not present in clean clone / CI.",
+)
 def test_real_cash_contradiction_and_gaps_are_preserved_without_arbitration() -> None:
     qa = FinancialQAOrchestrator.from_workspace(ROOT)
     package = qa.process_question("Quelle est la trésorerie nette 2023 ?", question_id="REAL-CASH")
@@ -95,6 +103,10 @@ def test_real_cash_contradiction_and_gaps_are_preserved_without_arbitration() ->
     assert contradiction.resolution_status == "unresolved_preserved"
 
 
+@pytest.mark.skipif(
+    not (ROOT / "data" / "processed" / "validation" / "filtisac_financial_data_clean.csv").exists(),
+    reason="Local FILTISAC corpus not present in clean clone / CI.",
+)
 def test_multilingual_qa_keeps_question_evidence_and_response_languages_distinct() -> None:
     qa = FinancialQAOrchestrator.from_workspace(ROOT)
     multilingual = MultilingualFinancialQA(qa)

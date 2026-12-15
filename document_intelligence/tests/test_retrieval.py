@@ -1,4 +1,4 @@
-"""Tests unitaires et d'intégration du moteur de recherche et d'évaluation — Phase 4.3."""
+"""Tests unitaires et d’intégration de la recherche documentaire."""
 
 from __future__ import annotations
 
@@ -196,6 +196,8 @@ def test_benchmark_literal_evidence_integrity_and_evaluation_reproducibility(
     tmp_path: Path, retriever: DualIndexRetriever
 ):
     """Vérifie la présence littérale des preuves du benchmark et le déterminisme de l'évaluation."""
+    if not (ROOT / "archive" / "phase2_1" / "anomaly-investigation.md").is_file():
+        pytest.skip("Ce contrôle d’intégration nécessite le registre analytique local non distribué.")
     _, questions = load_benchmark_questions(BENCHMARK_JSON)
     assert len(questions) == 36
     categories = {q.category for q in questions}

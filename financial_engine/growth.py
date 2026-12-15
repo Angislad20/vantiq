@@ -1,11 +1,11 @@
-"""Analyse des évolutions annuelles (Phase 3).
+"""Analyse des évolutions annuelles.
 
 Pour les soldes susceptibles de changer de signe (résultat d'exploitation, résultat net),
-le moteur calcule :
-    1. la variation absolue en XOF (`*_change_xof`), toujours définie dès que N et N−1 existent ;
-    2. le taux de croissance en % (`*_growth`), calculé uniquement si la base N−1 est
-       strictement positive (`> 0`), et marqué `excluded` lorsque la base N−1 est `<= 0`
-       afin d'éviter les pourcentages algébriquement trompeurs sur base négative.
+le moteur calcule:
+ 1. la variation absolue en XOF (`*_change_xof`), toujours définie dès que N et N−1 existent;
+ 2. le taux de croissance en % (`*_growth`), calculé uniquement si la base N−1 est
+ strictement positive (`> 0`), et marqué `excluded` lorsque la base N−1 est `<= 0`
+ afin d'éviter les pourcentages algébriquement trompeurs sur base négative.
 """
 
 from __future__ import annotations

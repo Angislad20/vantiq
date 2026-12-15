@@ -1,6 +1,6 @@
-# VANTIQ — Dictionnaire de données (Phase 1)
+# VANTIQ — Dictionnaire de données
 
-Ce dictionnaire définit les champs de provenance et les indicateurs visibles dans les trois états financiers FILTISAC CI 2022–2024. Il accompagne le [profilage documentaire de Phase 1](../archive/phase1/data-understanding.md).
+Ce dictionnaire définit les champs de provenance et les indicateurs visibles dans les trois états financiers FILTISAC CI 2022–2024. Les règles de calcul associées sont décrites dans la [méthodologie financière](financial-methodology.md).
 
 ## 1. Convention d’enregistrement
 

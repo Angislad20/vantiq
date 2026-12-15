@@ -1,4 +1,4 @@
-"""Orchestration Phase 3.2 (`financial_engine`) avec fichiers de sortie versionnés."""
+"""Orchestration (`financial_engine`) avec fichiers de sortie versionnés."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ METRIC_COLUMNS: tuple[str, ...] = (
 
 
 def compute_entity_metrics(dataset: FinancialDataset, entity_id: str) -> list[MetricRecord]:
-    """Calcule l'ensemble des familles d'indicateurs Phase 3.2 pour une entité."""
+    """Calcule l'ensemble des familles d'indicateurs pour une entité."""
     records: list[MetricRecord] = []
     for fy in dataset.list_fiscal_years(entity_id):
         records.extend(compute_profitability_metrics(dataset, entity_id, fy))
@@ -67,7 +67,7 @@ def run_pipeline(
     metrics_csv_path: Path | str,
     report_md_path: Path | str,
 ) -> tuple[list[MetricRecord], list[EntityAnalysis]]:
-    """Exécute le moteur Phase 3.2 et écrit les livrables versionnés."""
+    """Exécute le moteur et écrit les livrables versionnés."""
     dataset = load_clean_dataset(clean_csv_path)
     records = compute_all_metrics(dataset)
     analyses = [analyze_entity(dataset, eid, records) for eid in dataset.list_entities()]
@@ -82,7 +82,7 @@ def run_pipeline(
 
 def main() -> None:
     root_default = Path(__file__).resolve().parents[1]
-    parser = argparse.ArgumentParser(description="VANTIQ — Financial Analysis Engine (v3.2)")
+    parser = argparse.ArgumentParser(description="Moteur déterministe d’analyse financière")
     parser.add_argument(
         "--input",
         type=Path,
@@ -105,7 +105,7 @@ def main() -> None:
 
     records, _ = run_pipeline(args.input, args.output_csv, args.output_report)
     counts = Counter(r.quality_status for r in records)
-    print(f"Indicateurs Phase 3.2 générés : {len(records)}")
+    print(f"Indicateurs financiers générés : {len(records)}")
     for st in (RELIABLE, CONDITIONAL, UNAVAILABLE, EXCLUDED):
         print(f"  {st:<14} {counts.get(st, 0)}")
     print(f"Fichiers écrits : {args.output_csv.name}, {args.output_report.name}")

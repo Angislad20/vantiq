@@ -1,4 +1,4 @@
-"""VANTIQ — Phase 4.1, 4.2 & 4.3 : Document Ingestion, Chunking & Dual-Index Retrieval."""
+"""Ingestion, segmentation et recherche documentaire à double index."""
 
 from __future__ import annotations
 

@@ -1,13 +1,7 @@
-"""Moteur de recherche documentaire lexicale et à double index séparé (Phase 4.3).
+"""Recherche lexicale déterministe sur deux index indépendants.
 
-Implémente en Python pur (zéro dépendance lourde, zéro modèle d'embeddings) :
-    - Index primaire (`primary_document`) sur les 25 chunks PDF de la Phase 4.2 ;
-    - Index analytique séparé (`analytical_finding`) sur les anomalies A001-A012 et
-      les investigations ciblées ISSUE-* de la Phase 2.1 ;
-    - Six variantes déterministes comparables (`V0a`, `V0b`, `V1`, `V2`, `V3`, `V4`, `V5`) ;
-    - Filtres stricts sur les métadonnées, propagation des drapeaux de sensibilité
-      (`needs_human_review`, unités non confirmées, tirets/cellules vides, non-autorité
-      de calcul) et détection explicite de l'absence de résultat pertinent.
+Les passages des documents publiés restent séparés des constats analytiques.
+Les filtres de métadonnées préservent les limites de qualité et de provenance.
 """
 
 from __future__ import annotations
@@ -1172,7 +1166,7 @@ def load_chunks_from_jsonl(chunks_jsonl_path: Path) -> list[DocumentChunk]:
     return chunks
 
 
-# Traduction française explicite des codes d'anomalies Phase 1 pour la recherche francophone
+# Traduction française explicite des codes d'anomalies pour la recherche francophone
 ANOMALY_FRENCH_LABELS: dict[str, str] = {
     "revenue": "Chiffre d'affaires annuel vs compte de résultat",
     "net_income": "Résultat net bilan vs compte de résultat",
@@ -1193,12 +1187,12 @@ ANOMALY_FRENCH_LABELS: dict[str, str] = {
 
 def load_analytical_records(
     anomalies_csv_path: Path,
-    phase2_1_md_path: Path | None = None,
+    investigation_report_path: Path | None = None,
     *,
     primary_chunks: list[DocumentChunk] | None = None,
     workspace_root: Path | None = None,
 ) -> list[AnalyticalRecord]:
-    """Charge en lecture seule les anomalies A001-A012 et les dossiers ISSUE-* Phase 2.1."""
+    """Charge en lecture seule les anomalies A001-A012 et les dossiers ISSUE-*."""
     records: list[AnalyticalRecord] = []
     chunks = primary_chunks or []
 
@@ -1237,9 +1231,9 @@ def load_analytical_records(
         )
         ref_pdfs = tuple(sorted({c.source_file for c in chunks if c.fiscal_year in fys}))
 
-        title = f"Anomalie Phase 1 {aid} (FY{fy_str}) — {fr_label}"
+        title = f"Anomalie {aid} (FY{fy_str}) — {fr_label}"
         summary = (
-            f"[Constat analytique Phase 1 — {aid}] Exercice : {fy_str} | Indicateur : {mcode} ({fr_label}) | "
+            f"[Constat analytique {aid}] Exercice : {fy_str} | Indicateur : {mcode} ({fr_label}) | "
             f"Type : {atype} | Sévérité : {sev} | Statut : {status}.\n"
             f"Valeurs sources : {row['source_values']}.\n"
             f"Attendu / contrôle : {row['check_or_expected']} | Écart : {row['difference']}.\n"
@@ -1266,17 +1260,17 @@ def load_analytical_records(
             )
         )
 
-    if phase2_1_md_path is not None and phase2_1_md_path.is_file():
+    if investigation_report_path is not None and investigation_report_path.is_file():
         try:
             p21_rel = (
-                phase2_1_md_path.resolve().relative_to(workspace_root.resolve()).as_posix()
+                investigation_report_path.resolve().relative_to(workspace_root.resolve()).as_posix()
                 if workspace_root is not None
-                else phase2_1_md_path.as_posix()
+                else investigation_report_path.as_posix()
             )
         except ValueError:
-            p21_rel = phase2_1_md_path.as_posix()
+            p21_rel = investigation_report_path.as_posix()
 
-        md_text = phase2_1_md_path.read_text(encoding="utf-8")
+        md_text = investigation_report_path.read_text(encoding="utf-8")
         sections = re.split(r"(?m)^##\s+", md_text)[1:]
         for sec_block in sections:
             lines = sec_block.strip().splitlines()
@@ -1315,7 +1309,7 @@ def load_analytical_records(
                     entity_id="FILTISAC_CI",
                     entity_name="FILTISAC S.A.",
                     fiscal_years=years_found,
-                    title=f"Investigation Phase 2.1 — {heading}",
+                    title=f"Constat analytique — {heading}",
                     summary_text=f"## {sec_block.strip()}",
                     severity="high" if "CASH-2023" in issue_id else "medium",
                     status=status,
@@ -1355,13 +1349,13 @@ class DualIndexRetriever:
     def from_workspace(cls, workspace_root: Path) -> DualIndexRetriever:
         chunks_path = workspace_root / "data" / "processed" / "document_intelligence" / "document_chunks.jsonl"
         anom_path = workspace_root / "data" / "processed" / "phase1" / "extraction_anomalies.csv"
-        p21_path = workspace_root / "archive" / "phase2_1" / "anomaly-investigation.md"
+        investigation_report_path = workspace_root / "archive" / "phase2_1" / "anomaly-investigation.md"
 
         chunks = load_chunks_from_jsonl(chunks_path)
         analytical = (
             load_analytical_records(
                 anom_path,
-                p21_path if p21_path.is_file() else None,
+                investigation_report_path if investigation_report_path.is_file() else None,
                 primary_chunks=chunks,
                 workspace_root=workspace_root,
             )

@@ -1,4 +1,4 @@
-"""Reproducible synthetic Phase 5.2 context and FakeProvider benchmark."""
+"""Reproducible synthetic context and FakeProvider benchmark."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ from financial_qa.evidence_models import (
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures/context_generation_scenarios.json"
-DEFAULT_RESULTS_DIR = ROOT / "data/processed/financial_generation/phase5_2"
+DEFAULT_RESULTS_DIR = ROOT / "data/processed/financial_generation/context_generation"
 DEFAULT_REPORT_PATH = ROOT / "data/reports/context-generation-benchmark.md"
 
 _STATUS_MAP = {
@@ -737,8 +737,8 @@ def _summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
 def _write_outputs(result: BenchmarkResult, output_dir: Path, report_path: Path) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    csv_path = output_dir / "phase5_2_benchmark_results.csv"
-    json_path = output_dir / "phase5_2_benchmark_summary.json"
+    csv_path = output_dir / "context_generation_results.csv"
+    json_path = output_dir / "context_generation_summary.json"
     with csv_path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(result.rows[0]))
         writer.writeheader()
@@ -758,7 +758,7 @@ def _render_report(result: BenchmarkResult, csv_path: Path, json_path: Path) -> 
         json_display_path = json_path.resolve().relative_to(ROOT).as_posix()
     except ValueError:
         json_display_path = json_path.as_posix()
-    return f"""# Phase 5.2 — benchmark de contextes et du FakeProvider
+    return f"""# Benchmark de construction du contexte et du FakeProvider
 
 ## Périmètre
 

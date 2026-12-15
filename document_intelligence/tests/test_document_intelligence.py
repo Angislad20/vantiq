@@ -1,4 +1,4 @@
-"""Tests automatisés complets de l'ingestion documentaire (Phase 4.1.1)."""
+"""Tests automatisés complets de l'ingestion documentaire."""
 
 from __future__ import annotations
 

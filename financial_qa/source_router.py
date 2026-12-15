@@ -1,12 +1,7 @@
-"""Routeur déterministe des sources financières et documentaires (Phase 4.4).
+"""Routeur déterministe des sources financières et documentaires.
 
-Applique les règles d'autorité VANTIQ :
-    - Les grandeurs chiffrées publiées proviennent des `Observation` de `filtisac_financial_data_clean.csv` ;
-    - Les ratios, agrégats et évolutions proviennent exclusivement des `MetricRecord` de `financial_engine/` ;
-    - Les passages textuels et contextes publiés proviennent de l'index `primary_document` ;
-    - Les anomalies (`A001`–`A012`), contrôles Phase 2 et dossiers `ISSUE-*` proviennent de l'index
-      `analytical_finding` et de `financial_validation_checks.csv` ;
-    - Aucune conclusion analytique n'est jamais confondue avec un texte publié.
+Les observations financières et les métriques calculées conservent leurs sources
+respectives. Les passages publiés restent séparés des constats analytiques.
 """
 
 from __future__ import annotations
@@ -144,7 +139,7 @@ def route_question(question: str, intent: ClassifiedIntent) -> RoutingPlan:
         consult_checks = True
         consult_analytical = intent.requires_cross_source_analysis
         rationale.append(
-            "Routage `document_fact` : interrogation de l'index `primary_document` (chunks Phase 4.2) et "
+            "Routage `document_fact`: interrogation de l'index `primary_document` (chunks) et "
             "correspondance structurée vers les observations/anomalies si une rubrique comptable est ciblée."
         )
     elif qtype == QTYPE_ANALYTICAL_FINDING:
@@ -155,7 +150,7 @@ def route_question(question: str, intent: ClassifiedIntent) -> RoutingPlan:
         anal_k = 5
         rationale.append(
             "Routage `analytical_finding` : interrogation conjointe de l'index analytique (`A001`–`A012`, `ISSUE-*`), "
-            "des contrôles Phase 2 et des passages sources `primary_document` en maintenant leur séparation."
+            "des contrôles et des passages sources `primary_document` en maintenant leur séparation."
         )
     elif qtype == QTYPE_CROSS_SOURCE:
         consult_obs = True
@@ -178,7 +173,7 @@ def route_question(question: str, intent: ClassifiedIntent) -> RoutingPlan:
         consult_primary = True
         rationale.append(
             "Routage `data_availability` : inventaire déterministe depuis les indicateurs `unavailable`/`excluded`, "
-            "les 35 contrôles `not_executable` de Phase 2 et les anomalies documentaires ouvertes."
+            "les 35 contrôles `not_executable` et les anomalies documentaires ouvertes."
         )
 
     return RoutingPlan(

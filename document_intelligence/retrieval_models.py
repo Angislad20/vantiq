@@ -1,9 +1,8 @@
-"""Modèles de données immuables pour la recherche documentaire et l'évaluation (Phase 4.3).
+"""Modèles de données immuables pour la recherche documentaire et l'évaluation.
 
-Sépare strictement :
-    - `SOURCE_PRIMARY_DOCUMENT` : passages publiés dans les PDF financiers sources (25 chunks Phase 4.2) ;
-    - `SOURCE_ANALYTICAL_FINDING` : constats analytiques dérivés par VANTIQ (anomalies Phase 1 A001-A012
-      et investigations Phase 2.1 ISSUE-*), qui ne doivent jamais être présentés comme des textes publiés.
+Sépare strictement:
+  - `SOURCE_PRIMARY_DOCUMENT`: passages publiés dans les documents financiers;
+  - `SOURCE_ANALYTICAL_FINDING`: constats dérivés par VANTIQ, distincts des textes publiés.
 """
 
 from __future__ import annotations
@@ -38,7 +37,7 @@ PRIMARY_TABLE_AUTHORITY_NOTICE = (
 )
 PRIMARY_TEXT_AUTHORITY_NOTICE = "Passage textuel publié dans le document financier source (en-tête ou mention légale)."
 ANALYTICAL_AUTHORITY_NOTICE = (
-    "Constat analytique produit par VANTIQ (Phases 1 à 2.1) : conclusion d'audit dérivée, "
+    "Constat analytique produit par VANTIQ : conclusion dérivée, "
     "jamais publiée telle quelle dans les états financiers originaux."
 )
 
@@ -59,10 +58,10 @@ class RetrievalFilters:
 
 @dataclass(frozen=True)
 class AnalyticalRecord:
-    """Entrée de l'index analytique séparé (anomalie A001-A012 ou dossier ISSUE-* Phase 2.1)."""
+    """Entrée de l'index analytique séparé (anomalie A001-A012 ou dossier ISSUE-*)."""
 
     finding_id: str
-    finding_type: str  # Origines possibles : "phase1_anomaly" ou "phase2_1_investigation".
+    finding_type: str  # Catégorie historique du constat analytique.
     entity_id: str
     entity_name: str
     fiscal_years: tuple[int, ...]

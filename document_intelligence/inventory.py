@@ -1,4 +1,4 @@
-"""Inventaire documentaire, orchestration d'ingestion et génération de rapports (Phase 4.1.1)."""
+"""Inventaire documentaire, orchestration d'ingestion et génération de rapports."""
 
 from __future__ import annotations
 
@@ -267,16 +267,16 @@ def build_ingestion_report(
     issues: list[ValidationIssue],
     raw_text_store_rel: str,
 ) -> str:
-    """Construit `DOCUMENT_INGESTION_REPORT.md` (Phase 4.1.1)."""
+    """Construit `DOCUMENT_INGESTION_REPORT.md`."""
     status_counts = Counter(d.document_status for d in documents)
     method_counts = Counter(p.extraction_method for p in pages)
     review_pages = [p for p in pages if p.needs_human_review]
 
     lines: list[str] = [
-        "# VANTIQ — Phase 4.1.1 : Rapport d'ingestion documentaire",
+        "# Rapport d’ingestion documentaire",
         "",
-        "> Généré automatiquement par `document_intelligence` (PyMuPDF natif + détection OCR multi-signaux + "
-        "Tesseract français `fra`). Aucun livrable des Phases 1 à 3.2.1 n'a été modifié.",
+        "> Généré automatiquement par `document_intelligence` avec PyMuPDF et Tesseract français `fra`. "
+        "Les PDF sources ne sont jamais modifiés.",
         "",
         "## 1. Synthèse de l'ingestion et couverture des pages",
         "",
@@ -402,7 +402,7 @@ def build_ingestion_report(
             "- **Validation humaine OCR :** même avec le modèle français `fra` (Tesseract 5.3.4) à 300 dpi, "
             "une confiance OCR élevée ne vaut jamais validation humaine des montants financiers du scan 2023.",
             "- **Mise en page tabulaire dense :** les tableaux financiers juxtaposés sur une page A4 doivent "
-            "rester adossés aux tables structurées Phase 1/2 pour tout calcul quantitatif.",
+            "rester adossés aux observations financières structurées pour tout calcul quantitatif.",
             "",
         ]
     )
@@ -424,7 +424,7 @@ def run_ingestion_pipeline(
     ocr_lang: str = DEFAULT_OCR_LANGUAGE,
     tessdata_dir: Path | None = None,
 ) -> tuple[list[DocumentRecord], list[PageRecord], list[ValidationIssue]]:
-    """Exécute la chaîne complète d'ingestion Phase 4.1.1 et écrit tous les livrables."""
+    """Exécute la chaîne complète d'ingestion et écrit tous les livrables."""
     docs, pages, issues = ingest_directory(
         input_dir,
         workspace_root=workspace_root,
@@ -463,7 +463,7 @@ def run_ingestion_pipeline(
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(name)s | %(message)s")
     root_default = Path(__file__).resolve().parents[1]
-    parser = argparse.ArgumentParser(description="VANTIQ Phase 4.1.1 — Document Inventory & Ingestion")
+    parser = argparse.ArgumentParser(description="Inventaire et ingestion de documents financiers")
     parser.add_argument("--input-dir", type=Path, default=root_default / "data" / "raw" / "filtisac")
     parser.add_argument("--workspace-root", type=Path, default=root_default)
     parser.add_argument("--entity-id", default="FILTISAC_CI")

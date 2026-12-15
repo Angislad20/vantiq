@@ -1,17 +1,7 @@
-"""Ratios de rentabilité et politique de distribution (Phase 3.2 — corrections méthodologiques).
+"""Calcul des ratios de rentabilité et des indicateurs de distribution.
 
-Corrections intégrées suite à la revue indépendante Phase 3.1 :
-    - Ajout de `operating_roa` (EBIT / actif total moyen × 100) et `ordinary_roa`
-      (RAO / actif total moyen × 100).
-    - Extension de la règle de dominance HAO (`abs(hao_result) > abs(operating_income)`)
-      à `net_margin`, `roa` et `roe` : aucun de ces indicateurs n'est classé `reliable`
-      lorsque le résultat HAO domine le résultat d'exploitation.
-    - Pour `dividend_payout_ratio`, priorité à `appropriation_net_income` (en FCFA exact)
-      lorsqu'il est publié dans le même tableau que `dividend_proposed`, afin d'éviter le
-      mélange kFCFA / FCFA.
-    - Ajout de `total_distribution_ratio` et distinction explicite des montants proposés
-      (dividendes sur résultat, distribution de prime d'émission, total distribué) sans
-      jamais inférer que la distribution proposée a été effectivement versée.
+Les réserves HAO, les unités mixtes et le statut proposé des distributions sont
+conservés dans les statuts de qualité des indicateurs.
 """
 
 from __future__ import annotations

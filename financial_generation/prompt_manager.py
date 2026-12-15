@@ -8,7 +8,7 @@ from typing import Literal
 
 from financial_generation.contracts import FinancialContext
 
-PROMPT_VERSION = "2.0.0"
+PROMPT_VERSION = "2.1.0"
 PROMPT_CONTRACT_VERSION = "vantiq-financial-generation-1.0.0"
 type PromptLanguage = Literal["fr", "en"]
 

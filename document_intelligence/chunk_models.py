@@ -1,4 +1,4 @@
-"""Modèles de données immuables pour la segmentation documentaire et l'enrichissement (Phase 4.2)."""
+"""Modèles de données immuables pour la segmentation documentaire et l'enrichissement."""
 
 from __future__ import annotations
 

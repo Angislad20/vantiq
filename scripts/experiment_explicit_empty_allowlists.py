@@ -505,7 +505,7 @@ def render_report(
     summaries = {variant: summarize_variant(results, variant) for variant in ("A", "B")}
     scenario_ids = tuple(dict.fromkeys(result.scenario_id for result in results))
     lines = [
-        "# VANTIQ Phase 5.4.4 — sérialisation explicite des allow-lists vides",
+        "# Effet des allow-lists vides explicites",
         "",
         f"Date UTC : `{datetime.now(UTC).isoformat(timespec='seconds')}`",
         f"Modèle local : `{model_id}`",

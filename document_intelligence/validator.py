@@ -1,4 +1,4 @@
-"""Contrôles qualité, couverture réelle des pages et validation d'ingestion (Phase 4.1.1)."""
+"""Contrôles qualité, couverture réelle des pages et validation d'ingestion."""
 
 from __future__ import annotations
 

@@ -9,13 +9,17 @@ from financial_generation.abstention_v2 import (
     validate_proposal_authorizations,
     validate_proposal_structure,
 )
+from financial_generation.anthropic_provider import AnthropicProvider, AnthropicSettings
 from financial_generation.citation_renderer import (
     CitationRenderer,
     CitationRenderingError,
     CitationRenderResult,
     RenderedCitation,
 )
-from financial_generation.configuration import configure_provider_registry_from_env
+from financial_generation.configuration import (
+    configure_provider_registry_from_env,
+    list_supported_providers,
+)
 from financial_generation.context_builder import ContextBudget, ContextBudgetReport, ContextBuilder, ContextBuildResult
 from financial_generation.contracts import (
     ALLOWED_CLAIM_TYPES,
@@ -45,6 +49,7 @@ from financial_generation.contracts_v2 import (
     ProposalKindV2,
     ProviderProposalV2,
 )
+from financial_generation.deterministic_provider import DeterministicProvider
 from financial_generation.deterministic_renderer import (
     DeterministicRenderer,
     FinalFinancialAnswer,
@@ -57,6 +62,7 @@ from financial_generation.evidence_validator import (
 )
 from financial_generation.fake_provider import FakeProvider
 from financial_generation.ollama_provider import OllamaProvider, OllamaSettings
+from financial_generation.openai_provider import OpenAIProvider, OpenAISettings
 from financial_generation.orchestrator import GenerationOrchestrator, GenerationOutcome
 from financial_generation.output_validator import (
     OutputValidationResult,
@@ -86,6 +92,8 @@ __all__ = [
     "AbstentionBasis",
     "AbstentionBasisCode",
     "AbstentionProposalV2",
+    "AnthropicProvider",
+    "AnthropicSettings",
     "CitationRenderer",
     "CitationRenderingError",
     "CitationRenderResult",
@@ -94,7 +102,9 @@ __all__ = [
     "ContextBuildResult",
     "ContextBuilder",
     "ClaimsProposalV2",
+    "DeterministicProvider",
     "configure_provider_registry_from_env",
+    "list_supported_providers",
     "AllowedNumericLiteral",
     "BaseLLMProvider",
     "DocumentLanguage",
@@ -124,6 +134,8 @@ __all__ = [
     "OutputValidator",
     "OllamaProvider",
     "OllamaSettings",
+    "OpenAIProvider",
+    "OpenAISettings",
     "ProviderCallError",
     "ProviderConfig",
     "ProviderRegistry",

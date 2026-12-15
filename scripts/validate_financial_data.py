@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-"""VANTIQ — Phase 2 : Data Cleaning & Financial Validation (FILTISAC CI).
+"""Validation déterministe des données financières FILTISAC CI.
 
 Construit une couche de données normalisée et exécute des contrôles comptables
-déterministes à partir de l'extraction Phase 1.
+déterministes à partir de l'extraction.
 
-Entrées :
-    data/processed/phase1/filtisac_financial_data.csv
-    data/processed/phase1/extraction_anomalies.csv
+Entrées:
+ data/processed/phase1/filtisac_financial_data.csv
+ data/processed/phase1/extraction_anomalies.csv
 
-Sorties :
-    data/processed/validation/filtisac_financial_data_clean.csv
-    data/processed/validation/financial_validation_checks.csv
-    data/processed/validation/DATA_VALIDATION_REPORT.md
+Sorties:
+ data/processed/validation/filtisac_financial_data_clean.csv
+ data/processed/validation/financial_validation_checks.csv
+ data/processed/validation/DATA_VALIDATION_REPORT.md
 
-Usage :
-    .venv/bin/python scripts/validate_financial_data.py [--root CHEMIN]
+Usage:
+.venv/bin/python scripts/validate_financial_data.py [--root CHEMIN]
 
-Principes :
-    * amount_reported et raw_value ne sont jamais modifiés (vérifié par assertion) ;
-    * aucun tiret ni cellule vide n'est converti en zéro ;
-    * tous les calculs utilisent decimal.Decimal (arithmétique exacte) ;
-    * aucune anomalie n'est arbitrée : chaque écart est consigné tel quel.
+Principes:
+ * amount_reported et raw_value ne sont jamais modifiés (vérifié par assertion);
+ * aucun tiret ni cellule vide n'est converti en zéro;
+ * tous les calculs utilisent decimal.Decimal (arithmétique exacte);
+ * aucune anomalie n'est arbitrée: chaque écart est consigné tel quel.
 """
 
 from __future__ import annotations
@@ -384,7 +384,7 @@ class Validator:
         precision: Decimal | None = None,
         n_terms: int | None = None,
         tol: Decimal | None = None,
-        phase1: str = "",
+        anomaly_reference: str = "",
         comparison_unit: str = "",
         display: tuple[str, Decimal] | None = None,
     ) -> None:
@@ -430,7 +430,7 @@ class Validator:
                 "status": status,
                 "result_category": STATUS_FR[status],
                 "reason": " ".join(reason.split()),
-                "related_phase1_anomalies": phase1,
+                "related_phase1_anomalies": anomaly_reference,
             }
         )
         for o in all_obs:
@@ -448,7 +448,7 @@ class Validator:
         fiscal_year: int,
         lhs: list[Term],
         rhs: list[Term],
-        phase1: str = "",
+        anomaly_reference: str = "",
         note: str = "",
     ) -> str:
         """Contrôle Σ(lhs) = Σ(rhs) ; différence = Σ(lhs) − Σ(rhs).
@@ -493,7 +493,7 @@ class Validator:
             fiscal_year=fiscal_year,
             observations=used_obs,
             excluded=excluded,
-            phase1=phase1,
+            anomaly_reference=anomaly_reference,
         )
         if unconfirmed:
             self.add(
@@ -630,7 +630,7 @@ IS_INCOME = [
     "charge_transfers",
 ]
 
-PHASE1_MAP = {
+ANOMALY_CHECK_MAP = {
     ("XS-REV", 2023): "A001",
     ("XS-NI", 2023): "A002",
     ("IS-RAO", 2022): "A003",
@@ -657,7 +657,7 @@ def run_statement_checks(v: Validator) -> None:
         sfx = f"FY{fy}-D{doc}"
 
         def p1(family: str, _fy: int = fy, _doc: int = doc) -> str:
-            ref = PHASE1_MAP.get((family, _fy), "")
+            ref = ANOMALY_CHECK_MAP.get((family, _fy), "")
             if family == "IS-NET" and _fy == 2022 and _doc == 2023:
                 ref = "A003"
             return ref
@@ -773,7 +773,7 @@ def run_statement_checks(v: Validator) -> None:
             fiscal_year=fy,
             lhs=[term(1, IS, "operating_income", doc, fy), term(1, IS, "financial_result", doc, fy)],
             rhs=[term(1, IS, "ordinary_activities_result", doc, fy)],
-            phase1=p1("IS-RAO"),
+            anomaly_reference=p1("IS-RAO"),
         )
         v.equation(
             cid=f"IS-NET-{sfx}",
@@ -788,7 +788,7 @@ def run_statement_checks(v: Validator) -> None:
                 term(1, IS, "income_tax", doc, fy),
             ],
             rhs=[term(1, IS, "net_income_income_statement", doc, fy)],
-            phase1=p1("IS-NET"),
+            anomaly_reference=p1("IS-NET"),
             note="L'impôt est imprimé avec un signe négatif ; il est additionné tel que publié.",
         )
 
@@ -859,7 +859,7 @@ def run_statement_checks(v: Validator) -> None:
             fiscal_year=fy,
             lhs=[term(1, CF, "net_cash_opening", doc, fy), term(1, CF, "cash_change", doc, fy)],
             rhs=[term(1, CF, "net_cash_closing", doc, fy)],
-            phase1=p1("CF-CLOSE"),
+            anomaly_reference=p1("CF-CLOSE"),
         )
         if (doc, fy - 1) in columns_available(v):
             v.equation(
@@ -883,7 +883,7 @@ def run_statement_checks(v: Validator) -> None:
             fiscal_year=fy,
             lhs=[term(1, BS, "cash_assets", doc, fy), term(-1, BS, "cash_liabilities", doc, fy)],
             rhs=[term(1, CF, "net_cash_closing", doc, fy)],
-            phase1=p1("CASH-BS-CF"),
+            anomaly_reference=p1("CASH-BS-CF"),
         )
 
         # ---- Rubriques croisées ------------------------------------------ #
@@ -896,7 +896,7 @@ def run_statement_checks(v: Validator) -> None:
             fiscal_year=fy,
             lhs=[term(1, BS, "net_income_balance", doc, fy)],
             rhs=[term(1, IS, "net_income_income_statement", doc, fy)],
-            phase1=p1("XS-NI"),
+            anomaly_reference=p1("XS-NI"),
         )
         v.equation(
             cid=f"XS-REV-{sfx}",
@@ -907,7 +907,7 @@ def run_statement_checks(v: Validator) -> None:
             fiscal_year=fy,
             lhs=[term(1, AR, "revenue", doc, fy)],
             rhs=[term(1, IS, "revenue_statement", doc, fy)],
-            phase1=p1("XS-REV"),
+            anomaly_reference=p1("XS-REV"),
         )
 
 
@@ -992,7 +992,7 @@ def run_comparative_checks(v: Validator) -> None:
             raise ValueError(f"Groupe comparatif inattendu : {statement}/{metric}/{fy}")
         a, b = items  # a désigne le document le plus ancien, généralement celui de l'exercice.
         cid = f"XD-{metric}-FY{fy}-D{a.doc_year}vD{b.doc_year}"
-        phase1 = PHASE1_MAP.get((f"XD-{metric}", fy), "")
+        anomaly_reference = ANOMALY_CHECK_MAP.get((f"XD-{metric}", fy), "")
         mapping_note = ""
         if a.metric != b.metric:
             mapping_note = (
@@ -1010,7 +1010,7 @@ def run_comparative_checks(v: Validator) -> None:
                 formula=formula,
                 fiscal_year=fy,
                 observations=[a, b],
-                phase1=phase1,
+                anomaly_reference=anomaly_reference,
             )
             if a.value is None and b.value is None:
                 if a.missing_status == b.missing_status:
@@ -1043,7 +1043,7 @@ def run_comparative_checks(v: Validator) -> None:
             fiscal_year=fy,
             lhs=[term(1, a.statement, a.metric, a.doc_year, fy)],
             rhs=[term(1, b.statement, b.metric, b.doc_year, fy)],
-            phase1=phase1,
+            anomaly_reference=anomaly_reference,
             note=mapping_note.strip(),
         )
 
@@ -1059,7 +1059,7 @@ def run_comparative_checks(v: Validator) -> None:
             fiscal_year=fy,
             lhs=[term(1, CF, "net_cash_opening", doc, fy)],
             rhs=[term(1, CF, "net_cash_closing", doc - 1, fy - 1)],
-            phase1=PHASE1_MAP.get(("CF-OPEN-XD", fy), ""),
+            anomaly_reference=ANOMALY_CHECK_MAP.get(("CF-OPEN-XD", fy), ""),
             note="La publication N−1 est la source primaire de la clôture N−1.",
         )
 
@@ -1230,7 +1230,7 @@ def run_appropriation_checks(v: Validator) -> None:
         fiscal_year=d,
         lhs=[term(1, EA, "appropriation_net_income", d, d)],
         rhs=[term(1, IS, "net_income_income_statement", d, d)],
-        phase1="A012",
+        anomaly_reference="A012",
     )
     v.equation(
         cid="AP-CAP-BS-FY2024-D2024",
@@ -1284,7 +1284,7 @@ def run_appropriation_checks(v: Validator) -> None:
             fiscal_year=fy,
             observations=rows,
             status=NOT_EXEC,
-            phase1=a_id,
+            anomaly_reference=a_id,
             reason="Unité non imprimée (en-tête « MONTANTS ») : tableau isolé, non normalisé. "
             "Le tableau ne publie pas non plus le résultat ni le report antérieur : "
             "aucune égalité vérifiable.",
@@ -1298,7 +1298,7 @@ def run_appropriation_checks(v: Validator) -> None:
         fiscal_year=2023,
         lhs=[term(1, EA, "dividend_proposed", 2023, 2023)],
         rhs=[term(-1, CF, "dividends_paid", 2024, 2024)],
-        phase1="A009",
+        anomaly_reference="A009",
         note=dividend_unit_evidence(v),
     )
     v.equation(
@@ -1310,7 +1310,7 @@ def run_appropriation_checks(v: Validator) -> None:
         fiscal_year=2022,
         lhs=[term(1, EA, "dividend_proposed", 2022, 2022)],
         rhs=[term(-1, CF, "dividends_paid", 2023, 2023)],
-        phase1="A008",
+        anomaly_reference="A008",
         note="Les deux cellules sont des tirets (affectation 2022 et flux 2023) : présentation "
         "cohérente, mais aucun montant comparable.",
     )
@@ -1323,7 +1323,7 @@ def run_appropriation_checks(v: Validator) -> None:
         fiscal_year=2024,
         lhs=[term(1, EA, "retained_earnings_closing", 2023, 2023)],
         rhs=[term(1, EA, "retained_earnings_opening", 2024, 2024)],
-        phase1="A009",
+        anomaly_reference="A009",
         note=ran_unit_evidence(v),
     )
 
@@ -1412,7 +1412,7 @@ def build_report(clean: pd.DataFrame, checks: pd.DataFrame, anomalies: pd.DataFr
     status_counts = Counter(checks["status"])
     norm_counts = Counter(clean["normalization_status"])
     L: list[str] = []
-    L.append("# VANTIQ — Phase 2 : Data Cleaning & Financial Validation (FILTISAC CI)")
+    L.append("# Validation des données financières FILTISAC CI")
     L.append("")
     L.append(
         "> Rapport généré automatiquement par `scripts/validate_financial_data.py`. "
@@ -1430,7 +1430,7 @@ def build_report(clean: pd.DataFrame, checks: pd.DataFrame, anomalies: pd.DataFr
         "exécutables, jamais comptés comme réussis)."
     )
     for note in doc_checks:
-        L.append(f"- Cohérence documentaire Phase 1 : {note}")
+        L.append(f"- Cohérence documentaire : {note}")
     L.append("")
     L.append(
         md_table(
@@ -1451,7 +1451,7 @@ def build_report(clean: pd.DataFrame, checks: pd.DataFrame, anomalies: pd.DataFr
     L.append("## 2. Couche normalisée (`filtisac_financial_data_clean.csv`)")
     L.append("")
     L.append(
-        "Toutes les colonnes Phase 1 sont reprises à l'identique, dans le même ordre ; "
+        "Toutes les colonnes sont reprises à l'identique, dans le même ordre; "
         "les colonnes suivantes sont ajoutées :"
     )
     L.append("")
@@ -1459,7 +1459,7 @@ def build_report(clean: pd.DataFrame, checks: pd.DataFrame, anomalies: pd.DataFr
         md_table(
             ["Colonne", "Règle"],
             [
-                ["observation_id", "Identifiant stable `OBS-NNNN` selon l'ordre des lignes du CSV Phase 1."],
+                ["observation_id", "Identifiant stable `OBS-NNNN` selon l'ordre des lignes du CSV."],
                 ["document_fiscal_year", "Exercice du PDF source (extrait du nom de fichier)."],
                 [
                     "is_primary_source",
@@ -1541,7 +1541,7 @@ def build_report(clean: pd.DataFrame, checks: pd.DataFrame, anomalies: pd.DataFr
     L.append("")
     L.append(
         "Ces lignes des projets d'affectation 2022 et 2023 conservent `scale_to_xof=1` tel que livré "
-        "en Phase 1, mais cette échelle n'est **pas utilisée** : `amount_xof` reste vide et tout "
+        "pour ces observations, mais cette échelle n'est **pas utilisée** : `amount_xof` reste vide et tout "
         "contrôle qui les mobilise est classé non exécutable."
     )
     L.append("")
@@ -1621,7 +1621,7 @@ def build_report(clean: pd.DataFrame, checks: pd.DataFrame, anomalies: pd.DataFr
             for r in sub.itertuples()
         ]
 
-    hdr = ["Contrôle", "Description", "FY", "Doc(s)", "Écart", "Tolérance", "Phase 1"]
+    hdr = ["Contrôle", "Description", "FY", "Doc(s)", "Écart", "Tolérance", "Anomalies associées"]
     L.append("## 4. Anomalies bloquantes")
     L.append("")
     L.append(md_table(hdr, anomaly_rows(BLOCK)) if status_counts.get(BLOCK) else "Aucune.")
@@ -1650,7 +1650,7 @@ def build_report(clean: pd.DataFrame, checks: pd.DataFrame, anomalies: pd.DataFr
     sub = checks[checks["status"] == NOT_EXEC]
     L.append(
         md_table(
-            ["Contrôle", "Description", "FY", "Motif", "Phase 1"],
+            ["Contrôle", "Description", "FY", "Motif", "Anomalies associées"],
             [
                 [r.check_id, r.check_name, r.fiscal_year, r.reason, r.related_phase1_anomalies or "—"]
                 for r in sub.itertuples()
@@ -1661,7 +1661,7 @@ def build_report(clean: pd.DataFrame, checks: pd.DataFrame, anomalies: pd.DataFr
     )
     L.append("")
 
-    L.append("## 8. Rapprochement avec le registre Phase 1 (`extraction_anomalies.csv`)")
+    L.append("## 8. Rapprochement avec le registre (`extraction_anomalies.csv`)")
     L.append("")
     p1_rows = []
     for a in anomalies.itertuples():
@@ -1671,15 +1671,15 @@ def build_report(clean: pd.DataFrame, checks: pd.DataFrame, anomalies: pd.DataFr
             or "Aucun contrôle numérique (anomalie de libellé ou de processus)."
         )
         p1_rows.append([a.anomaly_id, a.fiscal_year, a.anomaly_type, a.status, summary])
-    L.append(md_table(["ID", "FY", "Type", "Statut Phase 1", "Contrôles Phase 2"], p1_rows))
+    L.append(md_table(["ID", "FY", "Type", "Statut", "Contrôles"], p1_rows))
     L.append("")
     L.append(
-        "Aucune anomalie Phase 1 n'est clôturée par ce traitement : la Phase 2 en mesure l'effet "
-        "et les rend traçables, sans arbitrage."
+        "Aucune anomalie n'est clôturée par ce traitement : les contrôles déterministes en mesurent l'effet "
+        "et les rendent traçables, sans arbitrage."
     )
     L.append("")
 
-    L.append("## 9. Constats nouveaux de la Phase 2")
+    L.append("## 9. Nouveaux constats issus des contrôles")
     L.append("")
     div = checks[checks["check_id"] == "AP-DIV-CF-FY2023-D2023vD2024"]
     if len(div) and "Constat déterministe" in div.iloc[0]["reason"]:
@@ -1695,7 +1695,7 @@ def build_report(clean: pd.DataFrame, checks: pd.DataFrame, anomalies: pd.DataFr
     ]
     for r in new.itertuples():
         L.append(
-            f"- **Non répertorié en Phase 1** `{r.check_id}` ({STATUS_FR[r.status]}, écart "
+            f"- **Absent du registre d'anomalies** `{r.check_id}` ({STATUS_FR[r.status]}, écart "
             f"{r.difference_display or 'n/a'}) : {r.inputs_detail}."
         )
     for r in checks[(checks["check_family"] == "SIGN") & (checks["status"] == MINOR)].itertuples():
@@ -1737,7 +1737,7 @@ def build_report(clean: pd.DataFrame, checks: pd.DataFrame, anomalies: pd.DataFr
         "contrôlables.",
         "Le nombre d'actions n'est pas publié : le dividende par action n'est pas rapprochable du total.",
         "Le référentiel comptable et le caractère individuel/consolidé ne sont pas explicités dans les PDF.",
-        "Le PDF 2023 est un scan : ses montants reposent sur la revue visuelle de Phase 1 (A011).",
+        "Le PDF 2023 est un scan: ses montants reposent sur la revue visuelle de (A011).",
     ]:
         L.append(f"- {lim}")
     L.append("")
@@ -1763,8 +1763,8 @@ def read_csv_str(path: Path) -> pd.DataFrame:
     return pd.read_csv(path, dtype=str, keep_default_na=False, encoding=CSV_ENCODING)
 
 
-def verify_phase1_docs(root: Path, src: pd.DataFrame, anomalies: pd.DataFrame) -> list[str]:
-    """Vérifie la cohérence entre le script, les CSV et la documentation Phase 1."""
+def verify_source_documentation(root: Path, src: pd.DataFrame, anomalies: pd.DataFrame) -> list[str]:
+    """Vérifie la cohérence entre le script, les CSV et la documentation."""
     dict_text = (root / DICTIONARY_FILE).read_text(encoding="utf-8")
     sec2 = dict_text.split("## 2. Champs de provenance et de contrôle")[1].split("## 3.")[0]
     sec3 = dict_text.split("## 3. Indicateurs financiers")[1].split("## 4.")[0]
@@ -1804,7 +1804,7 @@ def verify_phase1_docs(root: Path, src: pd.DataFrame, anomalies: pd.DataFrame) -
 def main(root: Path) -> None:
     src = read_csv_str(root / SOURCE_FILE)
     anomalies = read_csv_str(root / ANOMALY_FILE)
-    doc_checks = verify_phase1_docs(root, src, anomalies)
+    doc_checks = verify_source_documentation(root, src, anomalies)
 
     clean = build_clean_layer(src)
     validator = Validator(index_observations(clean))
@@ -1827,7 +1827,7 @@ def main(root: Path) -> None:
     clean = clean[["observation_id"] + list(src.columns) + [c for c in NEW_CLEAN_COLUMNS if c != "observation_id"]]
 
     # Garde-fous d'intégrité.
-    assert clean[list(src.columns)].equals(src), "Les colonnes Phase 1 ont été modifiées."
+    assert clean[list(src.columns)].equals(src), "Les colonnes ont été modifiées."
     assert (clean.loc[clean["missing_status"] != "reported", "amount_xof"] == "").all(), (
         "Une cellule non chiffrée a reçu un montant."
     )
@@ -1857,6 +1857,6 @@ if __name__ == "__main__":
         "--root",
         type=Path,
         default=Path(__file__).resolve().parents[1],
-        help="Racine du projet contenant les CSV Phase 1.",
+        help="Racine du projet contenant les CSV.",
     )
     main(parser.parse_args().root)

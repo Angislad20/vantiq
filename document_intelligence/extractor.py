@@ -1,15 +1,7 @@
-"""Extraction documentaire hybride multi-signaux : PyMuPDF natif + OCR Tesseract `fra` (Phase 4.1.1).
+"""Extraction PDF native et OCR avec conservation des textes et métadonnées d’origine.
 
-Améliorations Phase 4.1.1 :
-    - Détection multi-signaux des pages nécessitant un OCR (longueur texte natif,
-      proportion de caractères anormaux, caractères de remplacement / CID, couverture
-      graphique/image de la page, qualité apparente de l'extraction).
-    - Configuration OCR française (`fra` par défaut), avec recherche explicite de
-      `fra.traineddata` dans les répertoires tessdata système sans jamais prétendre
-      utiliser une langue absente.
-    - Séparation stricte et non destructive de `raw_text` (brut) et `normalized_text`.
-    - Enregistrement complet des métadonnées OCR (moteur, version, langue, config,
-      résolution DPI, confiance moyenne, nombre de mots, proportion sous seuil).
+Les pages à faible qualité sont signalées pour revue. Le texte brut et le texte
+normalisé restent distincts.
 """
 
 from __future__ import annotations

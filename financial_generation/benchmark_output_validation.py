@@ -1,4 +1,4 @@
-"""Synthetic security and determinism benchmark for Phase 5.3 output controls."""
+"""Synthetic security and determinism benchmark for output controls."""
 
 from __future__ import annotations
 
@@ -26,12 +26,12 @@ from financial_generation.registry import ProviderRegistry
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures/output_validation_scenarios.json"
-DEFAULT_RESULTS_DIR = ROOT / "data/processed/financial_generation/phase5_3"
+DEFAULT_RESULTS_DIR = ROOT / "data/processed/financial_generation/output_validation"
 DEFAULT_REPORT_PATH = ROOT / "data/reports/output-validation-benchmark.md"
 
 
 @dataclass(frozen=True)
-class Phase53BenchmarkResult:
+class OutputValidationBenchmarkResult:
     rows: tuple[dict[str, Any], ...]
     summary: dict[str, Any]
 
@@ -40,7 +40,7 @@ def run_benchmark(
     *,
     output_dir: Path | None = None,
     report_path: Path | None = None,
-) -> Phase53BenchmarkResult:
+) -> OutputValidationBenchmarkResult:
     fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     rows: list[dict[str, Any]] = []
     for scenario in fixture["scenarios"]:
@@ -132,7 +132,7 @@ def run_benchmark(
 
     abstention_ok = _abstention_policy_check()
     summary = _summarize(rows, abstention_policy_passed=abstention_ok)
-    result = Phase53BenchmarkResult(tuple(rows), summary)
+    result = OutputValidationBenchmarkResult(tuple(rows), summary)
     _write_outputs(
         result,
         output_dir or DEFAULT_RESULTS_DIR,
@@ -451,11 +451,11 @@ def _summarize(rows: list[dict[str, Any]], *, abstention_policy_passed: bool) ->
     }
 
 
-def _write_outputs(result: Phase53BenchmarkResult, output_dir: Path, report_path: Path) -> None:
+def _write_outputs(result: OutputValidationBenchmarkResult, output_dir: Path, report_path: Path) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    csv_path = output_dir / "phase5_3_benchmark_results.csv"
-    json_path = output_dir / "phase5_3_benchmark_summary.json"
+    csv_path = output_dir / "output_validation_results.csv"
+    json_path = output_dir / "output_validation_summary.json"
     with csv_path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(result.rows[0]))
         writer.writeheader()
@@ -466,7 +466,7 @@ def _write_outputs(result: Phase53BenchmarkResult, output_dir: Path, report_path
     report_path.write_text(_render_report(result, csv_path, json_path), encoding="utf-8")
 
 
-def _render_report(result: Phase53BenchmarkResult, csv_path: Path, json_path: Path) -> str:
+def _render_report(result: OutputValidationBenchmarkResult, csv_path: Path, json_path: Path) -> str:
     summary = result.summary
 
     def display(path: Path) -> str:
@@ -475,7 +475,7 @@ def _render_report(result: Phase53BenchmarkResult, csv_path: Path, json_path: Pa
         except ValueError:
             return path.as_posix()
 
-    return f"""# Phase 5.3 — benchmark de validation et rendu déterministe
+    return f"""# Benchmark de validation des sorties et de rendu déterministe
 
 ## Périmètre
 

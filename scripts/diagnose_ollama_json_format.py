@@ -453,7 +453,7 @@ def _report_markdown(
 ) -> str:
     summary = _summarize(results)
     lines = [
-        "# Diagnostic VANTIQ Phase 5.4.2 — format JSON Ollama",
+        "# Diagnostic du format JSON Ollama",
         "",
         f"Date UTC : `{datetime.now(UTC).isoformat(timespec='seconds')}`",
         f"Modèle demandé : `{MODEL_ID}`",

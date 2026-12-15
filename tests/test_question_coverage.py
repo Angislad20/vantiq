@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from financial_generation.benchmark import FIXTURE_PATH as PHASE52_FIXTURE_PATH
+from financial_generation.benchmark import FIXTURE_PATH as SYNTHETIC_CONTEXT_FIXTURE_PATH
 from financial_generation.benchmark import build_synthetic_package
 from financial_qa.contracts_question_coverage import (
     CoverageEvidence,
@@ -322,7 +322,7 @@ def test_candidate_primary_evidence_is_not_promoted_to_a_metric_match():
 
 
 def test_actual_synthetic_financial_qa_evidencepackage_adapter_omits_raw_values():
-    fixture = json.loads(PHASE52_FIXTURE_PATH.read_text(encoding="utf-8"))
+    fixture = json.loads(SYNTHETIC_CONTEXT_FIXTURE_PATH.read_text(encoding="utf-8"))
     scenario = next(item for item in fixture["scenarios"] if item["id"] == "B10-POSITIVE-XOF")
     package = build_synthetic_package(scenario)
     view = coverage_package_from_evidence_package(package)

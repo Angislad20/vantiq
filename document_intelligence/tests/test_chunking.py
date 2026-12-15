@@ -1,4 +1,4 @@
-"""Tests unitaires, de reconstruction et d'intégration de bout en bout — Phase 4.2 (Chunking)."""
+"""Tests de segmentation documentaire, de reconstruction et d’intégration."""
 
 from __future__ import annotations
 
@@ -340,7 +340,7 @@ def test_structured_link_is_strictly_provenance_based_never_fuzzy_amounts():
 
 
 def test_filtisac_corpus_end_to_end_determinism_provenance_and_374_observations(tmp_path: Path):
-    """Vérifie le pipeline complet Phase 4.2 sur les 3 PDF FILTISAC CI (2022, 2023, 2024)."""
+    """Vérifie le pipeline complet sur les 3 PDF FILTISAC CI (2022, 2023, 2024)."""
     dir1 = tmp_path / "run1"
     dir2 = tmp_path / "run2"
     dir1.mkdir()

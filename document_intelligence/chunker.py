@@ -1,16 +1,7 @@
-"""Segmentation structurelle, préservation des tableaux et enrichissement (Phase 4.2).
+"""Découpage structurel des documents avec conservation des tableaux et de leur provenance.
 
-Principes fondamentaux :
-    - Découpage structurel (en-têtes, sections, sous-sections, tableaux, paragraphes,
-      attestations) et non découpage aveugle à taille fixe.
-    - Désentrelacement spatial vérifié des mises en page multi-colonnes natives (ex. PDF
-      paysage 2024 à 2 colonnes) avec preuve mathématique de conservation exacte des mots.
-    - Préservation intégrale des tableaux financiers ; aucune cellule absente ni tiret
-      n'est inventé ou converti en zéro.
-    - Rappel explicite : les chunks ne servent jamais de source de calcul financier
-      (référence unique : `filtisac_financial_data_clean.csv` et `financial_engine/`).
-    - Liens vers les observations financières établis exclusivement par correspondance
-      démontrable de provenance `(entity_id, source_file, page_number, section)`.
+Les chunks facilitent la recherche et la citation. Les calculs financiers reposent
+exclusivement sur les observations structurées et le moteur financier.
 """
 
 from __future__ import annotations
@@ -1071,7 +1062,7 @@ def load_ingested_corpus(
     inventory_csv_path: Path,
     pages_jsonl_path: Path,
 ) -> tuple[list[DocumentRecord], list[PageRecord]]:
-    """Recharge les `DocumentRecord` et `PageRecord` produits en Phase 4.1.1."""
+    """Recharge les enregistrements persistés des documents et des pages."""
     inv_df = pd.read_csv(inventory_csv_path, dtype=str, keep_default_na=False, encoding=CSV_ENCODING)
     docs: list[DocumentRecord] = []
     for row in inv_df.to_dict(orient="records"):
@@ -1212,7 +1203,7 @@ def build_chunking_report(
     info_count = sum(1 for i in issues if i.severity == "info")
 
     L: list[str] = [
-        "# VANTIQ — Phase 4.2 : Rapport de Segmentation Documentaire & Enrichissement",
+        "# Rapport de segmentation et d’enrichissement documentaire",
         "",
         f"> Généré automatiquement par `document_intelligence.chunker`. Stockage JSONL : `{chunks_jsonl_rel}`.",
         "",
@@ -1225,7 +1216,7 @@ def build_chunking_report(
         f"  - `certification_footer` : **{type_counts.get(CONTENT_CERTIFICATION_FOOTER, 0)}**",
         f"  - `narrative_text` : **{type_counts.get(CONTENT_NARRATIVE_TEXT, 0)}**",
         f"- **Chunks marqués `needs_human_review=true` :** {review_chunks} (propagés depuis le scan OCR 2023)",
-        f"- **Observations financières Phase 2 reliées par provenance exacte :** **{total_linked_obs}**",
+        f"- **Observations financières reliées par provenance exacte :** **{total_linked_obs}**",
         (
             f"- **Contrôles qualité :** {err_count} erreur(s), {warn_count} avertissement(s), "
             f"{info_count} note(s) d'information"
@@ -1346,12 +1337,13 @@ def build_chunking_report(
             "- **Document 2024 en paysage bi-colonne :** la page unique du PDF 2024 juxtapose deux colonnes "
             "indépendantes (sections 1, 2, 4, 5, 7 à gauche ; sections 3 et 6 à droite). Le désentrelacement spatial "
             "par gouttière verticale restaure chaque tableau sans mélanger les lignes, avec **100,00 %** de "
-            "conservation du multi-ensemble des 810 mots extraits en Phase 4.1.1.",
+            "conservation des 810 mots extraits par le moteur documentaire.",
             "- **Scan OCR 2023 :** les tableaux 3 (Compte de résultat) et 4 (TFT) du scan 2023 comportent des lignes "
             "partiellement bruitées par l'OCR (`srrr 9077...`, `flucde Trefo...`) ; ils sont explicitement marqués "
             "`textual_only_unreliable_structure` et `needs_human_review = true`, sans aucune correction silencieuse.",
             "- **Unités des affectations 2022 et 2023 :** aucune unité n'étant imprimée dans ces deux tableaux, "
-            "`unit_status` reste `unconfirmed_in_table` conformément aux Phases 2 et 2.1 (`ISSUE-UNIT-APPROP-22-23`).",
+            "`unit_status` reste `unconfirmed_in_table` tant que l'unité n'est pas "
+            "confirmée (`ISSUE-UNIT-APPROP-22-23`).",
             "",
         ]
     )
@@ -1423,7 +1415,7 @@ def main() -> None:
     di_dir = root_default / "data" / "processed" / "document_intelligence"
     val_dir = root_default / "data" / "processed" / "validation"
 
-    parser = argparse.ArgumentParser(description="VANTIQ Phase 4.2 — Document Chunking & Metadata Enrichment")
+    parser = argparse.ArgumentParser(description="Segmentation documentaire et enrichissement des métadonnées")
     parser.add_argument("--workspace-root", type=Path, default=root_default)
     parser.add_argument("--inventory-csv", type=Path, default=di_dir / "DOCUMENT_INVENTORY.csv")
     parser.add_argument("--pages-jsonl", type=Path, default=di_dir / "extracted_pages.jsonl")

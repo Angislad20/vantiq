@@ -16,7 +16,7 @@ def build_language_metadata(workspace_root: Path, output_path: Path | None = Non
     chunk_path = root / "document_chunks.jsonl"
     if not page_path.is_file() or not chunk_path.is_file():
         raise FileNotFoundError(
-            "Les artefacts Phase 4.1/4.2 extracted_pages.jsonl et document_chunks.jsonl sont requis."
+            "Les artefacts extracted_pages.jsonl et document_chunks.jsonl sont requis."
         )
 
     page_records: list[dict[str, object]] = []

@@ -1,4 +1,4 @@
-"""Modèles de données immuables pour l'inventaire et l'ingestion documentaire (Phase 4.1.1)."""
+"""Modèles de données immuables pour l'inventaire et l'ingestion documentaire."""
 
 from __future__ import annotations
 

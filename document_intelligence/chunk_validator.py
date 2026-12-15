@@ -1,4 +1,4 @@
-"""Validation déterministe, contrôles d'intégrité et tests de reconstruction des chunks (Phase 4.2)."""
+"""Validation déterministe, contrôles d'intégrité et tests de reconstruction des chunks."""
 
 from __future__ import annotations
 
@@ -166,7 +166,7 @@ def validate_chunks_batch(
     *,
     page_layout_modes: dict[tuple[str, int], str] | None = None,
 ) -> tuple[list[PageReconstructionResult], list[ChunkValidationIssue]]:
-    """Exécute les 8 familles de contrôles qualité Phase 4.2 sur l'ensemble des chunks."""
+    """Exécute les 8 familles de contrôles qualité sur l'ensemble des chunks."""
     issues: list[ChunkValidationIssue] = []
     layout_map = page_layout_modes or {}
 

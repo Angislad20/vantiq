@@ -1,4 +1,4 @@
-"""VANTIQ — Phase 4.4 : Evidence Grounding & Financial Q&A Architecture (sans LLM)."""
+"""Ancrage des preuves et Q&A financier déterministe."""
 
 from __future__ import annotations
 

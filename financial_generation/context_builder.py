@@ -37,7 +37,11 @@ _VALUE_PREFIX_RE = re.compile(
 
 @dataclass(frozen=True)
 class ContextBudget:
-    """Character budget; no model tokenizer is assumed in this phase."""
+    """Early character cap for evidence selection, not the full LLM request budget.
+
+    The provider separately estimates the serialized prompt, context, schema, and
+    output reserve before sending a request. No model tokenizer is assumed here.
+    """
 
     max_characters: int = 32_000
     max_characters_per_evidence: int = 4_000

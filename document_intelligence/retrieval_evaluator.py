@@ -1,11 +1,7 @@
-"""Évaluation quantitative déterministe du moteur de recherche documentaire (Phase 4.3).
+"""Évaluation déterministe du retrieval documentaire et analytique.
 
-Évalue séparément :
-    1. L'index primaire (`primary_document`, 25 chunks PDF) sur les 7 variantes (`V0a` à `V5`) ;
-    2. L'index analytique (`analytical_finding`, 16 constats Phases 1 et 2.1) ;
-    3. La capacité d'abstention explicite sur les questions hors corpus (`Q32` à `Q36`) ;
-    4. La propagation des drapeaux de sensibilité (`needs_human_review`, unités non confirmées, etc.) ;
-    5. La taxonomie des échecs afin de trancher factuellement l'opportunité d'une recherche vectorielle/hybride.
+Les métriques de recherche, les abstentions et les alertes de sensibilité sont
+mesurées séparément afin de rendre les résultats interprétables.
 """
 
 from __future__ import annotations
@@ -148,7 +144,7 @@ class QuestionEvalMetrics:
 
 
 def load_benchmark_questions(benchmark_json_path: Path) -> tuple[dict[str, object], list[BenchmarkQuestion]]:
-    """Charge et valide le jeu de questions de référence Phase 4.3."""
+    """Charge et valide le jeu de questions de référence."""
     payload = json.loads(benchmark_json_path.read_text(encoding="utf-8"))
     questions: list[BenchmarkQuestion] = []
     for q in payload["questions"]:
@@ -417,11 +413,11 @@ def build_evaluation_report(
     mean_max_p5 = _mean_non_none([m.max_possible_p_at_5 for m in sample_v4_prim])
 
     L: list[str] = [
-        "# VANTIQ — Phase 4.3 : Rapport d'Évaluation du Moteur de Recherche (Retrieval)",
+        "# Rapport d’évaluation de la recherche documentaire",
         "",
         f"> Benchmark : `{meta.get('benchmark_id', '')}` (v{meta.get('version', '')}) — "
         f"**{len(questions)} questions** évaluées séparément sur l'index primaire (**25 chunks PDF**) "
-        "et sur l'index analytique (**16 constats Phases 1–2.1**), à travers **7 variantes déterministes**.",
+        "et sur l'index analytique (**16 constats analytiques**), à travers **7 variantes déterministes**.",
         "",
         "## 1. Avertissements méthodologiques (anti-gonflement des métriques)",
         "",
@@ -719,7 +715,7 @@ def build_evaluation_report(
             "l'infrastructure, introduirait des seuils cosinus opaques et réduirait l'auditabilité, pour un corpus "
             "de 25 chunks parcouru en moins de `2 ms` par BM25 en Python pur.",
             "3. **Prochaines améliorations réellement prioritaires avant toute vectorisation :**",
-            "   - **Router déterministe `Document + Moteur Financier` (future Phase 4.4 / RAG) :** orienter toute "
+            "   - **Routage déterministe `Document + Moteur Financier` :** orienter toute "
             "question chiffrée ou de ratio vers `financial_engine/` et `filtisac_financial_data_clean.csv` (qui "
             "contient notamment `Charges de personnel 2023 = 5 507 792 kFCFA` vérifié visuellement), et utiliser "
             "`DualIndexRetriever` (`V4`) pour la provenance documentaire et les alertes d'audit.",
@@ -770,7 +766,7 @@ def main() -> None:
     di_dir = root_default / "data" / "processed" / "document_intelligence"
     ref_default = root_default / "data" / "reference" / "retrieval" / "filtisac_retrieval_benchmark.json"
 
-    parser = argparse.ArgumentParser(description="VANTIQ Phase 4.3 — Retrieval Evaluation")
+    parser = argparse.ArgumentParser(description="Évaluation de la recherche documentaire")
     parser.add_argument("--workspace-root", type=Path, default=root_default)
     parser.add_argument("--benchmark-json", type=Path, default=ref_default)
     parser.add_argument("--results-csv", type=Path, default=di_dir / "retrieval_evaluation_results.csv")

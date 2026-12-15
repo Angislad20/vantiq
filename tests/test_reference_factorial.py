@@ -1,4 +1,4 @@
-"""Offline tests for Phase 5.4.5's four-variant synthetic experiment."""
+"""Offline tests for the four-variant synthetic experiment."""
 
 from __future__ import annotations
 

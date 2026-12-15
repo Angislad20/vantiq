@@ -1,11 +1,7 @@
-"""Assemblage déterministe des preuves, contradictions et lacunes (Phase 4.4).
+"""Assemble observations, métriques, passages, contradictions et lacunes.
 
-Principes :
-    - Ne recalcule aucun ratio : consomme `data/processed/financial/financial_metrics.csv`.
-    - Consomme `filtisac_financial_data_clean.csv` via `FinancialDataset`, les 308 contrôles
-      de `financial_validation_checks.csv` et `DualIndexRetriever` (double index séparé).
-    - Préserve l'intégralité de la provenance et qualifie chaque preuve parmi les 5 statuts :
-      `confirmed`, `conditional`, `unconfirmed`, `contradictory`, `absent_from_corpus`.
+Les ratios restent calculés par le moteur financier. Chaque preuve conserve sa
+provenance et son statut épistémique.
 """
 
 from __future__ import annotations
@@ -193,11 +189,11 @@ def _qualify_observation_epistemic(obs: Observation, all_same_key: list[Observat
                 return EPISTEMIC_CONTRADICTORY, res
 
     if obs.worst_check_status == "blocking_failure":
-        res.append(f"Contrôle bloquant Phase 2 : {', '.join(obs.flagged_check_ids)}.")
+        res.append(f"Contrôle bloquant : {', '.join(obs.flagged_check_ids)}.")
         return EPISTEMIC_CONTRADICTORY, res
 
     if obs.worst_check_status == "minor_difference":
-        res.append(f"Écart mineur Phase 2 : {', '.join(obs.substantive_flagged_checks)}.")
+        res.append(f"Écart mineur : {', '.join(obs.substantive_flagged_checks)}.")
         return EPISTEMIC_CONDITIONAL, res
 
     if not obs.is_primary_source:
@@ -207,7 +203,7 @@ def _qualify_observation_epistemic(obs: Observation, all_same_key: list[Observat
         return EPISTEMIC_CONDITIONAL, res
 
     if obs.verification_status == "needs_review":
-        res.append("Document PDF 2023 scanné (revue visuelle Phase 1, OCR requiert vérification).")
+        res.append("Document PDF 2023 scanné (revue visuelle, OCR requiert vérification).")
         return EPISTEMIC_CONDITIONAL, res
 
     return EPISTEMIC_CONFIRMED, res
@@ -702,7 +698,7 @@ def _detect_missing_information(
                 description=(
                     "L'unité monétaire des tableaux d'affectation 2022 et 2023 (en-tête « MONTANTS » seul) "
                     "n'est pas confirmée par écrit dans les PDF. Quatre indices arithmétiques convergent vers kFCFA "
-                    "contre l'hypothèse provisoire FCFA de Phase 1 (A008/A009), sans preuve formelle."
+                    "contre l'hypothèse provisoire FCFA (A008/A009), sans preuve formelle."
                 ),
                 impact_on_answer="Empêche toute normalisation XOF automatique des 6 lignes d'affectation 2022–2023.",
                 required_additional_source=(
@@ -768,9 +764,9 @@ def _detect_missing_information(
                 description=(
                     "Dans le scan OCR 2023, le libellé 'Charges de personnel' est détruit ('srrr 9077 s750068 —--') : "
                     "la valeur 5 507 792 kFCFA est confirmée par la colonne comparative 2023 du PDF 2024 "
-                    "et la revue visuelle Phase 1 (OBS-0185)."
+                    "et la revue visuelle (OBS-0185)."
                 ),
-                impact_on_answer="Exige une mention explicite du recours au comparatif 2024 / revue visuelle Phase 1.",
+                impact_on_answer="Exige une mention explicite du recours au comparatif 2024 / revue visuelle.",
                 required_additional_source="Contrôle visuel humain sur le rendu 300 dpi du scan 2023 (déjà archivé).",
                 epistemic_status=EPISTEMIC_ABSENT,
             )
@@ -805,7 +801,7 @@ def _detect_missing_information(
                 fiscal_year=2024,
                 description=(
                     f"Postes non publiés dans les états synthétiques "
-                    f"({n_not_exec} contrôles Phase 2 non exécutables) : "
+                    f"({n_not_exec} contrôles non exécutables) : "
                     "échéances de dettes financières < 12 mois (`current_ratio`/`quick_ratio`), "
                     "Capex brut organique (`free_cash_flow_organic_capex`), "
                     "nombre exact d'actions (`DS-DPS`), ventilation BFR exploitation vs hors exploitation."
@@ -1106,7 +1102,7 @@ def build_evidence_bundle(
                     seen_anal.add(ev.finding_id)
                     analytical_list.append(ev)
 
-    # 4. Constats `EntityAnalysis` (`financial_engine/analysis.py`) et contrôles Phase 2 liés
+    # 4. Constats `EntityAnalysis` (`financial_engine/analysis.py`) et contrôles liés
     if plan.consult_financial_analysis and entity_id in store.analyses_by_entity:
         ent_an = store.analyses_by_entity[entity_id]
         target_set = set(plan.target_fiscal_years)
@@ -1175,7 +1171,7 @@ def build_evidence_bundle(
                     entity_id=entity_id,
                     fiscal_year=chk_fys[0] if chk_fys else None,
                     covered_fiscal_years=chk_fys,
-                    title=f"Contrôle Phase 2 {chk.check_id} ({chk.status})",
+                    title=f"Contrôle {chk.check_id} ({chk.status})",
                     summary=f"{chk.inputs_detail} | Écart : {chk.difference_display or 'n/a'} | {chk.reason}",
                     document="data/processed/validation/financial_validation_checks.csv",
                     page_number=None,

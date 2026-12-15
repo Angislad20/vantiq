@@ -9,7 +9,7 @@ import time
 import pytest
 
 from financial_generation.benchmark import build_synthetic_package
-from financial_generation.benchmark_ollama import FIXTURE_PATH, _summarize
+from financial_generation.benchmark_ollama import CSV_FIELDS, FIXTURE_PATH, _summarize
 from financial_generation.context_builder import ContextBuilder
 from financial_generation.contracts import (
     DocumentLanguage,
@@ -82,6 +82,9 @@ def test_ollama_parser_returns_field_scoped_contract_diagnostics(mutate, error_c
     assert "EV 1" not in str(error.value)
     assert error.value.response_count == 1
     assert error.value.rejected_response_count == 1
+    if error_code == "reference_id_invalid":
+        assert error.value.rejection_category == "malformed_id"
+        assert error.value.failure_stage == "draft_parse"
 
 
 @pytest.mark.parametrize(
@@ -103,7 +106,87 @@ def test_unknown_contradiction_or_limitation_reference_is_rejected_against_conte
     assert outcome.status == "invalid_response"
     assert outcome.error_code == "reference_id_invalid"
     assert outcome.error_field == field_name
+    assert outcome.rejection_category == "reference_unknown"
     assert unknown_id not in outcome.error_code
+
+
+def test_known_evidence_id_used_in_uncertainties_is_diagnosed_as_wrong_field() -> None:
+    context = _context_with_gap_and_contradiction()
+    payload = json.loads(_draft_json())
+    payload["uncertainties"] = ["EV-1"]
+    provider, _request_unused = _provider_for_payload(payload, context=context)
+    registry = ProviderRegistry()
+    registry.register(provider)
+    outcome = GenerationOrchestrator(registry).generate(
+        context,
+        provider_config=ProviderConfig(provider_id="ollama", model_id="qwen3:4b"),
+        system_instructions="test instructions",
+    )
+    assert outcome.error_code == "reference_id_invalid"
+    assert outcome.error_field == "uncertainties"
+    assert outcome.rejection_category == "reference_wrong_field"
+
+
+def test_known_value_id_used_as_evidence_is_diagnosed_as_wrong_field() -> None:
+    from financial_generation.contracts import FinancialValueReference
+
+    original = _context_with_gap_and_contradiction()
+    value = FinancialValueReference(
+        value_ref="VAL-1",
+        evidence_id="EV-1",
+        value_kind="amount",
+        exact_value="123",
+        currency="XOF",
+        epistemic_status="confirmed",
+    )
+    context = FinancialContext(
+        request_id=original.request_id,
+        original_question=original.original_question,
+        question_language=original.question_language,
+        document_languages=original.document_languages,
+        evidence_languages=original.evidence_languages,
+        response_language=original.response_language,
+        question_category=original.question_category,
+        answerability_status=original.answerability_status,
+        evidence_references=original.evidence_references,
+        value_references=(value,),
+        missing_information_ids=original.missing_information_ids,
+        contradiction_ids=original.contradiction_ids,
+    )
+    payload = json.loads(_draft_json("VAL-1"))
+    provider, _request_unused = _provider_for_payload(payload, context=context)
+    registry = ProviderRegistry()
+    registry.register(provider)
+    outcome = GenerationOrchestrator(registry).generate(
+        context,
+        provider_config=ProviderConfig(provider_id="ollama", model_id="qwen3:4b"),
+        system_instructions="test instructions",
+    )
+    assert outcome.error_code == "reference_id_invalid"
+    assert outcome.error_field == "evidence_ids"
+    assert outcome.rejection_category == "reference_wrong_field"
+
+
+@pytest.mark.parametrize(
+    ("metric_id", "expected_category"),
+    [("MET-UNKNOWN", "reference_unknown"), ("EV-1", "reference_wrong_field")],
+)
+def test_metric_reference_diagnostics_distinguish_unknown_from_wrong_field(
+    metric_id: str, expected_category: str
+) -> None:
+    context = _context()
+    payload = json.loads(_draft_json())
+    payload["claims"][0]["metric_reference_id"] = metric_id
+    provider, _request_unused = _provider_for_payload(payload, context=context)
+    registry = ProviderRegistry()
+    registry.register(provider)
+    outcome = GenerationOrchestrator(registry).generate(
+        context,
+        provider_config=ProviderConfig(provider_id="ollama", model_id="qwen3:4b"),
+        system_instructions="test instructions",
+    )
+    assert outcome.error_field == "metric_reference_id"
+    assert outcome.rejection_category == expected_category
 
 
 @pytest.mark.parametrize("language", ["fr", "en"])
@@ -154,6 +237,8 @@ def test_diagnostic_logs_never_include_prompt_or_raw_model_content(caplog) -> No
     ]
     assert diagnostics[0]["error_code"] == "draft_json_invalid"
     assert diagnostics[0]["field_name"] == ""
+    assert diagnostics[0]["failure_stage"] == "draft_parse"
+    assert diagnostics[0]["rejection_category"] == "invalid_draft_json"
     assert "PRIVATE_RAW_RESPONSE" not in caplog.text
     assert "PRIVATE_SYSTEM_PROMPT" not in caplog.text
     assert outcome.provider_attempt_count == 1
@@ -180,6 +265,7 @@ def test_provider_diagnostic_category_is_not_exposed_as_user_response() -> None:
     )
     assert result.generation_outcome is not None
     assert result.generation_outcome.error_code == "draft_json_invalid"
+    assert result.generation_outcome.rejection_category == "invalid_draft_json"
     assert result.final_answer is not None
     assert result.final_answer.error_codes == ("GENERATION_BLOCKED",)
     assert result.final_answer.text == ""
@@ -222,6 +308,8 @@ def test_ollama_benchmark_counters_separate_attempts_responses_and_positive_late
             "abstention_count": 0,
             "rendered_generation_count": 1,
             "provider_elapsed_ms": 20.0,
+            "failure_stage": "generation_validation",
+            "rejection_category": "accepted",
         },
         {
             "generation_status": "provider_error",
@@ -276,15 +364,39 @@ def test_ollama_benchmark_counters_separate_attempts_responses_and_positive_late
     assert summary["metrics"]["mean_successful_provider_elapsed_ms"] == 20.0
     assert summary["metrics"]["failed_provider_calls_with_positive_latency"] == 1
     assert summary["metrics"]["mean_failed_provider_elapsed_ms"] == 7.0
+    assert summary["csv_schema_version"] == 2
+    assert summary["failure_stage_counts"] == {"generation_validation": 1}
+    assert summary["rejection_category_counts"] == {"accepted": 1}
+    assert {
+        "failure_stage",
+        "rejection_category",
+        "error_field",
+        "done_reason",
+        "input_tokens",
+        "output_tokens",
+    }.issubset(CSV_FIELDS)
+    assert {"error_code", "input_tokens", "output_tokens", "provider_elapsed_ms"}.issubset(CSV_FIELDS)
 
 
 @pytest.mark.parametrize("language", ["fr", "en"])
 def test_prompt_manager_selects_versioned_contract_aligned_prompt(language: str) -> None:
     prompt = PromptManager().for_context(_context(response_language=language))
-    assert prompt.version == "2.0.0"
+    assert prompt.version == "2.1.0"
     assert "uncertainties" in prompt.system_instructions
     assert "IDs" in prompt.system_instructions or "IDs only" in prompt.system_instructions
     assert "[[VALUE:<value_ref>]]" in prompt.system_instructions
+    assert "[]" in prompt.system_instructions
+    for field_name in (
+        "authorized_evidence",
+        "authorized_values",
+        "metric_reference_ids",
+        "allowed_nonfinancial_numbers",
+        "missing_information_ids",
+        "contradiction_ids",
+    ):
+        assert field_name in prompt.system_instructions
+    absent_list_rule = "Treat a missing authorization list as `[]` too." if language == "en" else "absente"
+    assert absent_list_rule in prompt.system_instructions
 
 
 def test_ollama_schema_matches_reference_and_claim_contract_constraints() -> None:

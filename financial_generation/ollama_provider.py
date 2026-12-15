@@ -14,88 +14,25 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from financial_generation.contracts import (
-    GeneratedClaim,
-    GenerationDraft,
-    ProviderRequest,
-    ProviderResponse,
-)
+from financial_generation.contracts import ProviderRequest, ProviderResponse
 from financial_generation.provider import ProviderCallError
+from financial_generation.provider_payload import (
+    GENERATION_DRAFT_SCHEMA as _GENERATION_DRAFT_SCHEMA,
+)
+from financial_generation.provider_payload import (
+    DraftParseError as _DraftParseError,
+)
+from financial_generation.provider_payload import (
+    parse_generation_draft as _parse_draft,
+)
+from financial_generation.provider_payload import (
+    serialize_financial_context,
+)
 
 _MAX_RESPONSE_BYTES = 2_000_000
 _PROVIDER_ID = "ollama"
-_REFERENCE_ID_PATTERN = r"^[A-Za-z][A-Za-z0-9_.:-]{0,127}$"
-_REFERENCE_ID_SCHEMA: dict[str, object] = {
-    "type": "string",
-    "minLength": 1,
-    "maxLength": 128,
-    "pattern": _REFERENCE_ID_PATTERN,
-}
-_GENERATION_DRAFT_SCHEMA: dict[str, object] = {
-    "type": "object",
-    "properties": {
-        "answer": {"type": "string", "minLength": 1},
-        "response_language": {"type": "string", "enum": ["fr", "en"]},
-        "claims": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "claim_id": dict(_REFERENCE_ID_SCHEMA),
-                    "claim_type": {
-                        "type": "string",
-                        "enum": [
-                            "published_fact",
-                            "calculated_metric",
-                            "analytical_finding",
-                            "interpretation",
-                            "hypothesis",
-                            "limitation",
-                        ],
-                    },
-                    "content": {"type": "string", "minLength": 1},
-                    "evidence_ids": {
-                        "type": "array",
-                        "minItems": 1,
-                        "items": dict(_REFERENCE_ID_SCHEMA),
-                    },
-                    "value_reference_ids": {
-                        "type": "array",
-                        "items": dict(_REFERENCE_ID_SCHEMA),
-                    },
-                    "metric_reference_id": {
-                        "anyOf": [dict(_REFERENCE_ID_SCHEMA), {"type": "null"}]
-                    },
-                },
-                "required": [
-                    "claim_id",
-                    "claim_type",
-                    "content",
-                    "evidence_ids",
-                    "value_reference_ids",
-                    "metric_reference_id",
-                ],
-                "additionalProperties": False,
-            },
-        },
-        "uncertainties": {"type": "array", "items": dict(_REFERENCE_ID_SCHEMA)},
-        "contradictions": {"type": "array", "items": dict(_REFERENCE_ID_SCHEMA)},
-        "limitations": {"type": "array", "items": dict(_REFERENCE_ID_SCHEMA)},
-        "abstention_reason": {"type": "string"},
-    },
-    "required": [
-        "answer",
-        "response_language",
-        "claims",
-        "uncertainties",
-        "contradictions",
-        "limitations",
-        "abstention_reason",
-    ],
-    "additionalProperties": False,
-}
-
-
+_ESTIMATED_BYTES_PER_TOKEN = 4
+_BUDGET_ESTIMATE_METHOD = "utf8_request_bytes_div_4"
 @dataclass(frozen=True)
 class OllamaSettings:
     """Transport and context limits for a local Ollama server."""
@@ -131,6 +68,24 @@ class OllamaSettings:
         return f"{self.base_url.rstrip('/')}/api/chat"
 
 
+@dataclass(frozen=True)
+class RequestBudgetEstimate:
+    """Safe size metadata; the estimate is heuristic and is not a tokenizer."""
+
+    request_bytes: int
+    system_prompt_bytes: int
+    context_payload_bytes: int
+    schema_bytes: int
+    estimated_input_tokens: int
+    input_token_budget: int
+    output_token_reserve: int
+    estimate_method: str = _BUDGET_ESTIMATE_METHOD
+
+    @property
+    def fits(self) -> bool:
+        return self.estimated_input_tokens <= self.input_token_budget
+
+
 Transport = Callable[[str, bytes, float], bytes]
 ModelChecker = Callable[[str, str, float], bool]
 
@@ -162,13 +117,20 @@ class OllamaProvider:
         attempts = 0
         responses = 0
         rejected = 0
+        budget: RequestBudgetEstimate | None = None
+        input_tokens: int | None = None
+        output_tokens: int | None = None
+        done_reason: str | None = None
 
         def fail(
             code: str,
             *,
             retryable: bool = False,
             field_name: str = "",
+            failure_stage: str = "",
+            rejection_category: str = "",
         ) -> ProviderCallError:
+            default_stage, default_category = _failure_diagnostic(code)
             return ProviderCallError(
                 self.provider_id,
                 code,
@@ -178,16 +140,37 @@ class OllamaProvider:
                 attempt_count=attempts,
                 response_count=responses,
                 rejected_response_count=rejected,
+                failure_stage=failure_stage or default_stage,
+                rejection_category=rejection_category or default_category,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                done_reason=done_reason,
+                request_bytes=budget.request_bytes if budget else None,
+                system_prompt_bytes=budget.system_prompt_bytes if budget else None,
+                context_payload_bytes=budget.context_payload_bytes if budget else None,
+                schema_bytes=budget.schema_bytes if budget else None,
+                estimated_input_tokens=budget.estimated_input_tokens if budget else None,
+                input_token_budget=budget.input_token_budget if budget else None,
+                output_token_reserve=budget.output_token_reserve if budget else None,
+                budget_estimate_method=budget.estimate_method if budget else "",
             )
 
         payload = self._request_payload(request)
-        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         max_output_tokens = min(request.config.max_output_tokens, self.settings.num_predict)
+        budget = _estimate_request_budget(payload, self.settings, max_output_tokens)
+        body = _serialize_request_payload(payload)
         if max_output_tokens >= self.settings.num_ctx:
-            raise fail("invalid_context_limits")
-        estimated_input_limit_bytes = (self.settings.num_ctx - max_output_tokens) * 3
-        if len(body) > estimated_input_limit_bytes:
-            raise fail("context_exceeds_configured_window")
+            raise fail(
+                "invalid_context_limits",
+                failure_stage="request_budget",
+                rejection_category="context_budget",
+            )
+        if not budget.fits:
+            raise fail(
+                "context_exceeds_configured_window",
+                failure_stage="request_budget",
+                rejection_category="context_budget",
+            )
         try:
             installed = self._model_checker(
                 self.settings.base_url,
@@ -235,13 +218,32 @@ class OllamaProvider:
             response_data = json.loads(raw_response.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             rejected += 1
-            raise fail("response_json_invalid") from None
+            raise fail(
+                "response_json_invalid",
+                failure_stage="response_envelope",
+                rejection_category="invalid_response_json",
+            ) from None
         if not isinstance(response_data, dict):
             rejected += 1
             raise fail("response_shape_invalid")
+        input_tokens = _optional_nonnegative_int(response_data.get("prompt_eval_count"))
+        output_tokens = _optional_nonnegative_int(response_data.get("eval_count"))
+        done_reason = _optional_done_reason(response_data.get("done_reason"))
         if response_data.get("done") is not True:
             rejected += 1
-            raise fail("generation_incomplete", retryable=True)
+            raise fail(
+                "generation_incomplete",
+                retryable=True,
+                failure_stage="response_completion",
+                rejection_category="truncated_response",
+            )
+        if done_reason in {"length", "max_tokens"}:
+            rejected += 1
+            raise fail(
+                "generation_truncated",
+                failure_stage="response_completion",
+                rejection_category="truncated_response",
+            )
         if response_data.get("model") != request.config.model_id:
             rejected += 1
             raise fail("model_identity_mismatch")
@@ -258,10 +260,13 @@ class OllamaProvider:
             draft = _parse_draft(content)
         except _DraftParseError as exc:
             rejected += 1
-            raise fail(exc.code, field_name=exc.field_name) from None
+            raise fail(
+                exc.code,
+                field_name=exc.field_name,
+                failure_stage="draft_parse",
+                rejection_category=_parse_rejection_category(exc.code),
+            ) from None
 
-        input_tokens = _optional_nonnegative_int(response_data.get("prompt_eval_count"))
-        output_tokens = _optional_nonnegative_int(response_data.get("eval_count"))
         duration_ns = _optional_nonnegative_int(response_data.get("total_duration"))
         load_duration_ns = _optional_nonnegative_int(response_data.get("load_duration"))
         duration_ms = duration_ns / 1_000_000 if duration_ns is not None else 0.0
@@ -282,10 +287,24 @@ class OllamaProvider:
                 response_count=responses,
                 rejected_response_count=rejected,
                 provider_elapsed_ms=(time.perf_counter() - started) * 1000,
+                done_reason=done_reason,
+                request_bytes=budget.request_bytes,
+                system_prompt_bytes=budget.system_prompt_bytes,
+                context_payload_bytes=budget.context_payload_bytes,
+                schema_bytes=budget.schema_bytes,
+                estimated_input_tokens=budget.estimated_input_tokens,
+                input_token_budget=budget.input_token_budget,
+                output_token_reserve=budget.output_token_reserve,
+                budget_estimate_method=budget.estimate_method,
             )
         except (TypeError, ValueError):
             rejected += 1
-            raise fail("draft_field_type_invalid", field_name="provider_response") from None
+            raise fail(
+                "draft_field_type_invalid",
+                field_name="provider_response",
+                failure_stage="draft_contract",
+                rejection_category="contract_invalid",
+            ) from None
 
     def _request_payload(self, request: ProviderRequest) -> dict[str, object]:
         """Serialize only the authorized FinancialContext; never read project files."""
@@ -296,7 +315,10 @@ class OllamaProvider:
                 {
                     "role": "user",
                     "content": json.dumps(
-                        _context_payload(request), ensure_ascii=False, sort_keys=True, separators=(",", ":")
+                        serialize_financial_context(request.context),
+                        ensure_ascii=False,
+                        sort_keys=True,
+                        separators=(",", ":"),
                     ),
                 },
             ],
@@ -392,203 +414,91 @@ def _canonical_model_name(model_name: str) -> str:
     return model_name if ":" in namespace_leaf else f"{model_name}:latest"
 
 
-def _context_payload(request: ProviderRequest) -> dict[str, object]:
-    context = request.context
-    return _omit_empty({
-        "request_id": context.request_id,
-        "question": context.original_question,
-        "question_language": context.question_language,
-        "response_language": context.response_language,
-        "document_languages": [
-            {"document_id": item.document_id, "language": item.language} for item in context.document_languages
-        ],
-        "evidence_languages": [
-            {"evidence_id": item.evidence_id, "language": item.language} for item in context.evidence_languages
-        ],
-        "question_category": context.question_category,
-        "answerability_status": context.answerability_status,
-        "authorized_evidence": [
-            _omit_empty({
-                "evidence_id": item.evidence_id,
-                "kind": item.evidence_kind,
-                "source_text_untrusted": item.source_text,
-                "untrusted_content": item.untrusted_content,
-                "language": item.language,
-                "epistemic_status": item.epistemic_status,
-                "fiscal_year": item.fiscal_year,
-                "verification_status": item.verification_status,
-                "reservations": item.reservations,
-            })
-            for item in context.evidence_references
-        ],
-        "authorized_values": [
-            _omit_empty({
-                "value_ref": item.value_ref,
-                "token": f"[[VALUE:{item.value_ref}]]",
-                "evidence_id": item.evidence_id,
-                "value_kind": item.value_kind,
-                "fiscal_year": item.fiscal_year,
-                "period_role": item.period_role,
-                "epistemic_status": item.epistemic_status,
-                "condition_status": item.condition_status,
-                "metric_code": item.metric_code,
-            })
-            for item in context.value_references
-        ],
-        "metric_reference_ids": context.metric_reference_ids,
-        "allowed_nonfinancial_numbers": [
-            {"value": item.value, "kind": item.kind} for item in context.allowed_nonfinancial_numbers
-        ],
-        "missing_information_ids": context.missing_information_ids,
-        "contradiction_ids": context.contradiction_ids,
-        "abstention_reason": context.abstention_reason,
-        "answerability_explanation": context.answerability_explanation,
-        "non_asserted_claims": context.non_asserted_claims,
-        "sensitivity_flags": context.sensitivity_flags,
-        "epistemic_summary": context.epistemic_summary,
-        "excluded_evidence_ids": context.excluded_evidence_ids,
-        "coverage_warnings": context.coverage_warnings,
-    })
+def _serialize_request_payload(payload: dict[str, object]) -> bytes:
+    """Serialize the same complete body that is sent to Ollama."""
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def _omit_empty(payload: dict[str, object]) -> dict[str, object]:
-    """Keep supplied context data while omitting empty optional metadata on the wire."""
-    return {
-        key: value
-        for key, value in payload.items()
-        if value is not None and value != "" and value != () and value != []
-    }
+def _estimate_request_budget(
+    payload: dict[str, object], settings: OllamaSettings, output_token_reserve: int
+) -> RequestBudgetEstimate:
+    """Estimate the complete request conservatively without claiming exact tokenization.
 
-
-class _DraftParseError(ValueError):
-    """Safe parser diagnostic; retains only a category and field name."""
-
-    def __init__(self, code: str, field_name: str = "") -> None:
-        self.code = code
-        self.field_name = field_name
-        super().__init__(code)
-
-
-def _parse_draft(raw_content: str) -> GenerationDraft:
-    try:
-        payload = json.loads(raw_content)
-    except (json.JSONDecodeError, TypeError):
-        raise _DraftParseError("draft_json_invalid") from None
-    if not isinstance(payload, dict):
-        raise _DraftParseError("draft_field_type_invalid", "draft")
-    expected_fields = {
-        "answer",
-        "response_language",
-        "claims",
-        "uncertainties",
-        "contradictions",
-        "limitations",
-        "abstention_reason",
-    }
-    unknown = set(payload) - expected_fields
-    if unknown:
-        raise _DraftParseError("draft_field_unknown", "draft")
-    missing = expected_fields - set(payload)
-    if missing:
-        raise _DraftParseError("draft_required_field_missing", sorted(missing)[0])
-
-    for field_name in ("answer", "response_language", "abstention_reason"):
-        if not isinstance(payload[field_name], str):
-            raise _DraftParseError("draft_field_type_invalid", field_name)
-    if not payload["answer"].strip():
-        raise _DraftParseError("draft_required_field_missing", "answer")
-    if payload["response_language"] not in ("fr", "en"):
-        raise _DraftParseError("draft_field_value_invalid", "response_language")
-    claims_payload = payload["claims"]
-    if not isinstance(claims_payload, list):
-        raise _DraftParseError("draft_field_type_invalid", "claims")
-    claims = tuple(_parse_claim(item) for item in claims_payload)
-    for key in ("uncertainties", "contradictions", "limitations"):
-        if not isinstance(payload[key], list):
-            raise _DraftParseError("draft_field_type_invalid", key)
-        for item in payload[key]:
-            _validate_reference_id(item, key)
-    try:
-        return GenerationDraft(
-            answer=payload["answer"],
-            response_language=payload["response_language"],  # type: ignore[arg-type]
-            claims=claims,
-            uncertainties=tuple(payload["uncertainties"]),
-            contradictions=tuple(payload["contradictions"]),
-            limitations=tuple(payload["limitations"]),
-            abstention_reason=payload["abstention_reason"],
-        )
-    except (TypeError, ValueError):
-        raise _DraftParseError("draft_field_value_invalid", "claims") from None
-
-
-def _parse_claim(payload: object) -> GeneratedClaim:
-    if not isinstance(payload, dict):
-        raise _DraftParseError("draft_field_type_invalid", "claims")
-    allowed_fields = {
-        "claim_id",
-        "claim_type",
-        "content",
-        "evidence_ids",
-        "value_reference_ids",
-        "metric_reference_id",
-    }
-    unknown = set(payload) - allowed_fields
-    if unknown:
-        raise _DraftParseError("draft_field_unknown", "claims")
-    missing = allowed_fields - set(payload)
-    if missing:
-        field_name = sorted(missing)[0]
-        if field_name == "evidence_ids":
-            raise _DraftParseError("claim_evidence_missing", field_name)
-        raise _DraftParseError("draft_required_field_missing", field_name)
-    for field_name in ("claim_id", "claim_type", "content"):
-        if not isinstance(payload[field_name], str):
-            raise _DraftParseError("draft_field_type_invalid", field_name)
-    if payload["claim_type"] not in {
-        "published_fact",
-        "calculated_metric",
-        "analytical_finding",
-        "interpretation",
-        "hypothesis",
-        "limitation",
-    }:
-        raise _DraftParseError("claim_type_invalid", "claim_type")
-    if not payload["content"].strip():
-        raise _DraftParseError("draft_required_field_missing", "content")
-    evidence_ids = payload["evidence_ids"]
-    value_reference_ids = payload["value_reference_ids"]
-    if not isinstance(evidence_ids, list):
-        raise _DraftParseError("draft_field_type_invalid", "evidence_ids")
-    if not evidence_ids:
-        raise _DraftParseError("claim_evidence_missing", "evidence_ids")
-    if not isinstance(value_reference_ids, list):
-        raise _DraftParseError("draft_field_type_invalid", "value_reference_ids")
-    for reference_id in evidence_ids:
-        _validate_reference_id(reference_id, "evidence_ids")
-    for reference_id in value_reference_ids:
-        _validate_reference_id(reference_id, "value_reference_ids")
-    _validate_reference_id(payload["claim_id"], "claim_id")
-    metric_reference_id = payload["metric_reference_id"]
-    if metric_reference_id is not None:
-        _validate_reference_id(metric_reference_id, "metric_reference_id")
-    if payload["claim_type"] == "calculated_metric" and metric_reference_id is None:
-        raise _DraftParseError("claim_metric_reference_missing", "metric_reference_id")
-    return GeneratedClaim(
-        claim_id=payload["claim_id"],
-        claim_type=payload["claim_type"],  # type: ignore[arg-type]
-        content=payload["content"],
-        evidence_ids=tuple(evidence_ids),
-        value_reference_ids=tuple(value_reference_ids),
-        metric_reference_id=metric_reference_id,
+    No compatible tokenizer is installed or declared by this project. An offline
+    comparison of current synthetic request serialization with 13 recorded pilot
+    input-token counts showed minimum ratios of 5.99 bytes/token for message content
+    plus schema and 6.35 for the whole request. These are not exact paired measurements
+    because the historical serializer differed. Dividing by four adds margin, but is
+    still a heuristic, not a universal tokenizer guarantee. The request includes the
+    system prompt, user context, JSON schema, model/options and JSON escaping overhead.
+    """
+    body = _serialize_request_payload(payload)
+    messages = payload.get("messages")
+    system_bytes = 0
+    context_bytes = 0
+    if isinstance(messages, list):
+        if messages and isinstance(messages[0], dict) and isinstance(messages[0].get("content"), str):
+            system_bytes = len(messages[0]["content"].encode("utf-8"))
+        if len(messages) > 1 and isinstance(messages[1], dict) and isinstance(messages[1].get("content"), str):
+            context_bytes = len(messages[1]["content"].encode("utf-8"))
+    schema = payload.get("format")
+    schema_bytes = len(_serialize_request_payload(schema).strip()) if isinstance(schema, dict) else 0
+    estimate = math.ceil(len(body) / _ESTIMATED_BYTES_PER_TOKEN)
+    return RequestBudgetEstimate(
+        request_bytes=len(body),
+        system_prompt_bytes=system_bytes,
+        context_payload_bytes=context_bytes,
+        schema_bytes=schema_bytes,
+        estimated_input_tokens=estimate,
+        input_token_budget=max(0, settings.num_ctx - output_token_reserve),
+        output_token_reserve=output_token_reserve,
     )
 
 
-def _validate_reference_id(value: object, field_name: str) -> None:
+def _optional_done_reason(value: object) -> str | None:
+    """Retain only a bounded, safe Ollama completion reason."""
     if not isinstance(value, str):
-        raise _DraftParseError("draft_field_type_invalid", field_name)
-    if not re.fullmatch(_REFERENCE_ID_PATTERN, value):
-        raise _DraftParseError("reference_id_invalid", field_name)
+        return None
+    normalized = value.strip().lower()
+    return normalized if re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", normalized) else None
+
+
+def _failure_diagnostic(error_code: str) -> tuple[str, str]:
+    """Map provider codes to safe, stable diagnostic categories."""
+    if error_code in {"context_exceeds_configured_window", "invalid_context_limits"}:
+        return "request_budget", "context_budget"
+    if error_code in {"timeout", "service_unavailable"} or error_code.startswith("http_"):
+        return "transport", "transport_error"
+    if error_code in {"model_not_installed", "model_inventory_invalid"} or error_code.startswith("inventory_http_"):
+        return "model_inventory", "model_unavailable"
+    if error_code == "response_json_invalid":
+        return "response_envelope", "invalid_response_json"
+    if error_code == "response_shape_invalid":
+        return "response_envelope", "invalid_response_shape"
+    if error_code == "model_identity_mismatch":
+        return "response_envelope", "response_model_mismatch"
+    if error_code == "assistant_message_missing":
+        return "response_envelope", "assistant_message_invalid"
+    if error_code == "empty_response":
+        return "response_envelope", "empty_generation"
+    if error_code in {"generation_incomplete", "generation_truncated"}:
+        return "response_completion", "truncated_response"
+    if error_code == "draft_json_invalid":
+        return "draft_parse", "invalid_draft_json"
+    if error_code == "reference_id_invalid":
+        return "draft_parse", "malformed_id"
+    if error_code.startswith("draft_") or error_code.startswith("claim_") or error_code == "claim_type_invalid":
+        return "draft_parse", "draft_schema"
+    return "provider", "provider_error"
+
+
+def _parse_rejection_category(error_code: str) -> str:
+    """Classify parser rejections without preserving response content."""
+    if error_code == "draft_json_invalid":
+        return "invalid_draft_json"
+    if error_code == "reference_id_invalid":
+        return "malformed_id"
+    return "draft_schema"
 
 
 def _optional_nonnegative_int(value: object) -> int | None:

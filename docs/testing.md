@@ -14,6 +14,14 @@ tesseract --list-langs
 
 L’installation de Tesseract et de ses modèles dépend du système d’exploitation ; elle n’est pas effectuée par `pip` ni par VANTIQ.
 
+L’interface requiert Node.js 20.19 ou ultérieur (ou 22.12 et ultérieur) et npm. SolidJS est compilé avec Vite ; aucune dépendance de modèle ou de service distant n’est nécessaire pour construire l’interface.
+
+```bash
+cd web
+npm install
+npm run build
+```
+
 ## Données locales
 
 Les documents FILTISAC, les observations financières détaillées et les sorties de traitement sont conservés dans `data/`, exclu de Git. Les traitements du cas d’étude ne sont donc pas reproductibles depuis un clone propre sans fournir les fichiers locaux attendus.
@@ -21,15 +29,15 @@ Les documents FILTISAC, les observations financières détaillées et les sortie
 Les principales étapes consomment des entrées distinctes :
 
 - l’inventaire documentaire lit les PDF présents sous `data/raw/` ;
-- la validation financière lit les observations Phase 1 sous `data/processed/phase1/` et vérifie le dictionnaire de données ;
+- la validation financière lit les observations normalisées sous `data/processed/` et vérifie le dictionnaire de données ;
 - le moteur financier lit le CSV normalisé sous `data/processed/validation/` ;
-- le chunker et Financial QA réutilisent les extractions, chunks et métriques générés aux étapes précédentes.
+- le chunker et Financial QA réutilisent les extractions, chunks et métriques produits par les traitements batch.
 
 L’extraction OCR des pages PDF n’est pas un remplacement automatique de l’extraction et de la validation des observations financières.
 
 ## Commandes batch
 
-Les commandes suivantes affichent les paramètres des traitements ; elles ne constituent pas une application interactive :
+Les commandes batch suivantes affichent les paramètres des traitements :
 
 ```bash
 .venv/bin/python -m document_intelligence --help
@@ -39,7 +47,26 @@ Les commandes suivantes affichent les paramètres des traitements ; elles ne con
 .venv/bin/python -m financial_qa.qa_orchestrator --help
 ```
 
-Les commandes de traitement écrivent leurs résultats dans `data/` par défaut. Vérifier les options et les fichiers d’entrée avant de lancer un traitement. Financial QA expose un évaluateur à scénarios ; il n’existe pas de commande interactive unifiée pour poser des questions.
+Les commandes de traitement écrivent leurs résultats dans `data/` par défaut. Vérifier les options et les fichiers d’entrée avant de lancer un traitement. L’API et l’interface fournissent un parcours interactif lorsque le corpus local est installé.
+
+## Lancer l’API et l’interface
+
+Un clone propre ne possède pas les sorties de traitement sous `data/`. Après installation et préparation du corpus local, lancer FastAPI sur l’interface de loopback :
+
+```bash
+.venv/bin/uvicorn vantiq_api.main:app --host 127.0.0.1 --port 8000
+```
+
+Dans un second terminal :
+
+```bash
+cd web
+npm run dev
+```
+
+L’interface Vite relaie `/api` vers `127.0.0.1:8000`. L’API interactive se trouve sur `http://127.0.0.1:8000/docs`. Sans données valides, `/api/v1/health` indique `not_ready` et les requêtes de corpus répondent `503`.
+
+Par défaut, `VANTIQ_LLM_PROVIDER=fake` : le provider de test ne rédige pas de réponse et les demandes answerable sont bloquées. Pour activer un provider réel, configurer celui-ci explicitement dans l’environnement du processus FastAPI. Ollama nécessite `VANTIQ_LLM_PROVIDER=ollama` et `VANTIQ_OLLAMA_MODEL`. OpenAI nécessite `VANTIQ_LLM_PROVIDER=openai` et `OPENAI_API_KEY` ; les appels sont payants et transmettent le contexte autorisé au fournisseur externe. Ne pas publier la clé ni utiliser de données confidentielles pour les essais.
 
 ## Tests
 
@@ -51,6 +78,13 @@ Les tests sont exécutés avec pytest. Ce groupe ciblé couvre les contrats de s
   tests/test_diagnose_ollama_references.py \
   tests/test_explicit_empty_allowlists.py \
   tests/test_reference_factorial.py
+```
+
+Les tests de l’API utilisent FastAPI `TestClient` et les fixtures synthétiques ; les tests du service exercant la chaîne question→réponse sont sous `vantiq_app/tests/` :
+
+```bash
+.venv/bin/python -m pytest -q vantiq_api/tests vantiq_app/tests \
+  financial_generation/tests/test_openai_provider.py
 ```
 
 Collecter les tests hors du dossier d’archives sans exécuter leurs corps :
@@ -66,7 +100,7 @@ La suite complète requiert les données locales et les fixtures historiques att
 .venv/bin/python -m pytest --ignore=archive -p no:cacheprovider -q
 ```
 
-Le dépôt public ne contient pas ces données. En particulier, certains tests de non-régression accèdent à des fichiers sous `data/` et à un rapport de référence situé dans `archive/phase3_v1/`, répertoire exclu de Git. La collecte peut réussir sans que l’exécution complète soit possible dans un clone propre. Les fixtures synthétiques versionnées permettent d’exécuter les tests qui n’ont pas besoin de ce corpus.
+Le dépôt public ne contient pas ces données. Deux tests d’intégration du corpus sont ignorés si le registre analytique local associé aux constats de trésorerie et de résultat est absent. Le test d’intégration Ollama est également ignoré par défaut et exige `VANTIQ_RUN_OLLAMA_INTEGRATION=1` ainsi qu’un service et un modèle déjà installés. Dans l’environnement de développement utilisé pour la dernière vérification, la suite hors archives a donné 288 tests réussis, 3 ignorés et aucun échec. Les fixtures synthétiques versionnées permettent d’exécuter les tests qui ne dépendent pas de ces ressources locales.
 
 ## Analyse statique
 
@@ -74,13 +108,15 @@ Ruff est configuré dans `ruff.toml` ; la limite de ligne est de 120 caractères
 
 ```bash
 .venv/bin/ruff check document_intelligence financial_engine financial_qa \
-  financial_generation multilingual_v1 scripts tests
+  financial_generation multilingual_v1 scripts tests vantiq_app vantiq_api
 ```
 
-## Provider local optionnel
+## Providers optionnels
 
-`FakeProvider` est utilisé par défaut. Ollama n’est choisi qu’avec une configuration explicite. Le service et le modèle doivent déjà être installés localement ; VANTIQ ne télécharge pas de modèle.
+`FakeProvider` est utilisé par défaut et ne fabrique aucune réponse. Ollama et OpenAI ne sont sélectionnés qu’avec une configuration explicite. Le modèle Ollama doit déjà être disponible localement ; VANTIQ ne le télécharge pas.
 
 Variables reconnues : `VANTIQ_LLM_PROVIDER`, `VANTIQ_OLLAMA_MODEL`, `VANTIQ_OLLAMA_BASE_URL`, `VANTIQ_OLLAMA_TIMEOUT`, `VANTIQ_OLLAMA_TEMPERATURE`, `VANTIQ_OLLAMA_NUM_CTX`, `VANTIQ_OLLAMA_NUM_PREDICT` et `VANTIQ_OLLAMA_NUM_BATCH`.
 
 Le provider Ollama peut être exercé par le pipeline Python lorsqu’il est explicitement configuré. Le benchmark local est une expérience distincte des tests unitaires et a montré une faible proportion de générations rendues ; ses résultats ne valident pas la qualité financière ou sémantique du modèle.
+
+La configuration OpenAI accepte `VANTIQ_OPENAI_MODEL`, `VANTIQ_OPENAI_REASONING_EFFORT`, `VANTIQ_OPENAI_OUTPUT_VERBOSITY`, `VANTIQ_OPENAI_MAX_OUTPUT_TOKENS` et `VANTIQ_OPENAI_TIMEOUT`. `OPENAI_API_KEY` doit rester dans l’environnement du serveur. Le code envoie `store=false`, sans outil ni recherche externe ; ce paramètre ne désactive pas à lui seul les journaux de surveillance du fournisseur. L’application ne doit pas être exposée sur Internet sans authentification, autorisation par entreprise, contrôle de débit et revue de confidentialité.

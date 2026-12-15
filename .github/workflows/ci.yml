@@ -91,4 +91,4 @@ jobs:
       - name: Validate flake.nix syntax and outputs
         run: |
           nix-instantiate --parse flake.nix > /dev/null
-          nix flake show --no-build
+          nix flake show

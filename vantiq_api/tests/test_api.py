@@ -121,7 +121,7 @@ def test_health_and_corpus_routes_return_public_contracts() -> None:
         "service": "vantiq",
         "generation_provider": "fake",
         "generation_model": "fake-deterministic-v1",
-        "supported_providers": ["fake", "deterministic", "ollama", "openai", "anthropic"],
+        "supported_providers": ["fake", "deterministic", "openai", "anthropic"],
     }
     companies = client.get("/api/v1/companies")
     assert companies.status_code == 200

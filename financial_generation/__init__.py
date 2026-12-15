@@ -61,7 +61,6 @@ from financial_generation.evidence_validator import (
     EvidenceValidator,
 )
 from financial_generation.fake_provider import FakeProvider
-from financial_generation.ollama_provider import OllamaProvider, OllamaSettings
 from financial_generation.openai_provider import OpenAIProvider, OpenAISettings
 from financial_generation.orchestrator import GenerationOrchestrator, GenerationOutcome
 from financial_generation.output_validator import (
@@ -132,8 +131,6 @@ __all__ = [
     "GenerationValidationError",
     "OutputValidationResult",
     "OutputValidator",
-    "OllamaProvider",
-    "OllamaSettings",
     "OpenAIProvider",
     "OpenAISettings",
     "ProviderCallError",

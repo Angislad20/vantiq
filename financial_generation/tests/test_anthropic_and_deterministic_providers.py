@@ -197,7 +197,7 @@ def test_deterministic_provider_renders_valid_answer_in_fr_and_en() -> None:
 
 
 def test_configuration_switches_cleanly_between_all_supported_providers() -> None:
-    assert set(list_supported_providers()) == {"fake", "deterministic", "ollama", "openai", "anthropic"}
+    assert set(list_supported_providers()) == {"fake", "deterministic", "openai", "anthropic"}
 
     reg_det = ProviderRegistry()
     cfg_det = configure_provider_registry_from_env(reg_det, environ={"VANTIQ_LLM_PROVIDER": "deterministic"})
@@ -221,4 +221,4 @@ def test_configuration_switches_cleanly_between_all_supported_providers() -> Non
         configure_provider_registry_from_env(ProviderRegistry(), environ={"VANTIQ_LLM_PROVIDER": "anthropic"})
 
     # Provider registry cleanly supports switching
-    assert len(list_supported_providers()) == 5
+    assert len(list_supported_providers()) == 4

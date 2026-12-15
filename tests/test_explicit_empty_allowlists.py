@@ -1,4 +1,4 @@
-"""Offline tests for the isolated Phase 5.4.4 A/B experiment."""
+"""Offline tests for the isolated A/B experiment."""
 
 from __future__ import annotations
 

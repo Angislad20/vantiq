@@ -1,4 +1,4 @@
-"""Run the isolated four-cell Phase 5.4.5 Ollama reference experiment.
+"""Run the isolated four-cell Ollama reference experiment.
 
 Only synthetic benchmark fixtures are sent to loopback Ollama. Prompts and raw
 generations stay in memory; reports and resumable checkpoints contain only
@@ -39,7 +39,7 @@ from scripts.diagnose_ollama_references import (  # noqa: E402
 )
 
 DEFAULT_REPORT = ROOT / "data/reports/reference-robustness-experiment.md"
-DEFAULT_CHECKPOINT = Path("/tmp/vantiq_phase545_reference_factorial.json")
+DEFAULT_CHECKPOINT = Path("/tmp/vantiq_ollama_reference_factorial_checkpoint.json")
 DEFAULT_TIMEOUT = 180.0
 FIXED_NUM_CTX = 3072
 FIXED_NUM_PREDICT = 256
@@ -683,7 +683,7 @@ def render_report(results: list[TrialResult], *, model_id: str, timeout: float) 
     }
     by_key = _scenario_variant_rows(results, scenarios)
     lines = [
-        "# VANTIQ Phase 5.4.5 — isolation des effets et robustesse des références",
+        "# Effets du prompt et de la sérialisation des références",
         "",
         f"Date UTC : `{datetime.now(UTC).isoformat(timespec='seconds')}`",
         f"Modèle local : `{model_id}`",
@@ -822,7 +822,7 @@ def render_report(results: list[TrialResult], *, model_id: str, timeout: float) 
     lines.extend(
         [
             "",
-            "## Investigation des quatre scénarios B3 encore rejetés en Phase 5.4.4",
+            "## Analyse des quatre scénarios encore rejetés avec la variante B3",
             "",
             "Les diagnostics sont des compteurs et codes fixes issus des validateurs. Les IDs générés et les "
             "textes ne sont pas conservés. Les compteurs de catégories différentes peuvent se recouper.",

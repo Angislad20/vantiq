@@ -1,4 +1,4 @@
-"""Logique d'answerability, orchestrateur Q&A déterministe et évaluation (Phase 4.4).
+"""Logique d'answerability, orchestrateur Q&A déterministe et évaluation.
 
 Transforme toute question d'analyste en un `EvidencePackage` complet, traçable et prudent,
 sans appel LLM, sans chatbot, et sans jamais masquer une contradiction ou une lacune.
@@ -69,7 +69,7 @@ QA_EVAL_COLUMNS: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class EvaluationScenario:
-    """Scénario de test et d'évaluation réaliste pour la Phase 4.4."""
+    """Scénario réaliste utilisé pour évaluer le routage et l’answerability."""
 
     question_id: str
     question: str
@@ -255,13 +255,13 @@ def decide_answerability(
         if "question_vide" in intent.unresolved_terms:
             return ANSWERABILITY_NONE, "Non répondable : question vide.", tuple(non_asserted)
         non_asserted.append(
-            "L'inventaire des lacunes reflète strictement les contrôles Phase 2 "
+            "L'inventaire des lacunes reflète strictement les contrôles "
             "et les métriques `unavailable`/`excluded`."
         )
         return (
             ANSWERABILITY_FULL,
             f"Répondable : l'inventaire des données manquantes est prouvé par {len(missing_info)} lacunes structurées, "
-            f"{len(metrics)} indicateurs `unavailable`/`excluded` et les contrôles Phase 2 non exécutables.",
+            f"{len(metrics)} indicateurs `unavailable`/`excluded` et les contrôles non exécutables.",
             tuple(non_asserted),
         )
 
@@ -543,7 +543,7 @@ def run_qa_evaluation(
     match_ans = sum(1 for sc, pkg in outcomes if pkg.answerability_status == sc.expected_answerability)
 
     L: list[str] = [
-        "# VANTIQ — Phase 4.4 : Rapport d'Évaluation `Evidence Grounding & Financial Q&A`",
+        "# Rapport d’évaluation Financial QA",
         "",
         f"> Évaluation déterministe sans LLM sur **{len(outcomes)} questions réalistes** "
         "(10 questions obligatoires, 3 questions ambiguës et 3 questions hors corpus).",
@@ -636,7 +636,7 @@ def run_qa_evaluation(
 def main() -> None:
     root_default = Path(__file__).resolve().parents[1]
     out_dir = root_default / "data" / "processed" / "financial_qa"
-    parser = argparse.ArgumentParser(description="VANTIQ Phase 4.4 — Evidence Grounding & Financial Q&A")
+    parser = argparse.ArgumentParser(description="Évaluation du routage et des preuves Financial QA")
     parser.add_argument("--workspace-root", type=Path, default=root_default)
     parser.add_argument("--results-csv", type=Path, default=out_dir / "evidence_qa_evaluation.csv")
     parser.add_argument("--report-md", type=Path, default=out_dir / "EVIDENCE_QA_REPORT.md")
@@ -650,7 +650,7 @@ def main() -> None:
         packages_jsonl_path=args.packages_jsonl,
     )
     counts = Counter(pkg.answerability_status for _, pkg in outcomes)
-    print(f"Scénarios Phase 4.4 évalués : {len(outcomes)}")
+    print(f"Scénarios Financial QA évalués : {len(outcomes)}")
     for st in (ANSWERABILITY_FULL, ANSWERABILITY_PARTIAL, ANSWERABILITY_NONE):
         print(f"  {st:<22} {counts.get(st, 0)}")
 

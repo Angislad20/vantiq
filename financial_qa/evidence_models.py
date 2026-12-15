@@ -1,4 +1,4 @@
-"""Modèles immuables pour l'ancrage des preuves et l'orchestration Q&A (Phase 4.4).
+"""Modèles immuables pour l'ancrage des preuves et l'orchestration Q&A.
 
 Sépare strictement les sources primaires (`primary_document`), les données
 financières structurées (`financial_engine`) et les conclusions analytiques
@@ -59,7 +59,7 @@ SRC_VALIDATION_CHECKS = "validation_checks"
 
 @dataclass(frozen=True)
 class MetricConceptRef:
-    """Référence canonique d'un concept financier vers les schémas Phase 2 / Phase 3.2."""
+    """Référence canonique reliant un concept aux codes financiers reconnus."""
 
     concept_key: str
     label_fr: str
@@ -368,8 +368,7 @@ class AnalyticalEvidence:
 
     finding_id: str
     source_kind: str  # toujours "analytical_finding"
-    # Origines : "phase1_anomaly", "phase2_validation_check",
-    # "phase2_1_investigation", "financial_engine_analysis".
+    # Valeurs historiques conservées pour assurer la compatibilité des constats.
     finding_origin: (
         str
     )
@@ -498,7 +497,7 @@ class RetrievalBundle:
 
 @dataclass(frozen=True)
 class EvidencePackage:
-    """Dossier complet de preuves vérifiables produit par la Phase 4.4 (zéro LLM)."""
+    """Dossier de preuves vérifiables assemblé sans génération de texte."""
 
     question_id: str
     original_question: str

@@ -1,12 +1,7 @@
-"""Classificateur déterministe des questions d'analyse financière (Phase 4.4 — zéro LLM).
+"""Classificateur déterministe des questions d'analyse financière (zéro LLM).
 
-Identifie de manière 100 % déterministe et traçable :
-    - la catégorie (`question_type` parmi les 7 catégories canoniques) ;
-    - l'entité ciblée (`FILTISAC_CI` ou entité hors périmètre) ;
-    - les exercices demandés (explicites, plages `entre X et Y` / `depuis X`, hors périmètre) ;
-    - les concepts et codes exacts (`Observation` / `MetricRecord`) ;
-    - les ambiguïtés conceptuelles ou temporelles, sans arbitrage silencieux ;
-    - les termes hors périmètre / non résolus (`unresolved_terms`).
+Identifie la catégorie, l'entité, les exercices et les concepts demandés.
+Les ambiguïtés temporelles ou conceptuelles restent explicites.
 """
 
 from __future__ import annotations

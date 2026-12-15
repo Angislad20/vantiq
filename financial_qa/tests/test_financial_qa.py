@@ -1,4 +1,4 @@
-"""Suite de tests complète pour la Phase 4.4 — Evidence Grounding & Financial Q&A."""
+"""Tests de classification, routage et construction des preuves financières."""
 
 from __future__ import annotations
 
@@ -53,7 +53,9 @@ def _metric_map(pkg):
 def test_mandatory_ten_questions_classification_routing_evidence_and_answerability(
     orchestrator: FinancialQAOrchestrator,
 ):
-    """Vérifie exhaustivement les 10 questions réalistes obligatoires de la Phase 4.4."""
+    """Vérifie le traitement des dix questions financières de référence."""
+    if not (ROOT / "archive" / "phase2_1" / "anomaly-investigation.md").is_file():
+        pytest.skip("Ce contrôle d’intégration nécessite le registre analytique local non distribué.")
     # 1. Quel était le chiffre d'affaires en 2024 ?
     q1 = orchestrator.process_question("Quel était le chiffre d'affaires en 2024 ?", question_id="Q01")
     assert q1.classified_intent.question_type == QTYPE_FINANCIAL_METRIC

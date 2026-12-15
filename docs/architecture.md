@@ -1,6 +1,6 @@
 # Architecture
 
-VANTIQ réunit des traitements documentaires, un moteur financier déterministe et une chaîne de Q&A fondée sur des preuves. Les composants sont des bibliothèques Python et des commandes batch ; le dépôt ne fournit ni service applicatif ni interface utilisateur.
+VANTIQ réunit des traitements documentaires, un moteur financier déterministe, une chaîne de Q&A fondée sur les preuves, une API FastAPI et une interface analyste SolidJS. Le modèle de langage ne devient pas la source de vérité financière : le code contrôle son brouillon et rend la réponse finale à partir des claims acceptées.
 
 ## Flux principal
 
@@ -19,6 +19,8 @@ PDF et données structurées locales
                          fournisseur configuré
                                       │
                   validations ─► citations ─► rendu déterministe
+                                      │
+                         API FastAPI ─► interface SolidJS
 ```
 
 Les documents et données du cas FILTISAC restent locaux sous `data/`, exclu de Git. L’ingestion PDF extrait du texte et des pages OCR ; la transformation des tableaux PDF en observations financières validées n’est pas entièrement automatisée par ce flux documentaire.
@@ -47,11 +49,13 @@ L’adaptateur multilingue détecte le français ou l’anglais à partir d’in
 
 `ContextBuilder` projette un `EvidencePackage` ou un résultat QA multilingue vers un `FinancialContext` compact : preuves autorisées, références de valeurs, langues, lacunes, contradictions et budget de contexte. Il ne calcule pas de métriques.
 
-`FakeProvider` est le choix par défaut. `OllamaProvider` peut être sélectionné explicitement ; il n’y a pas de fournisseur cloud ni de téléchargement automatique de modèle. Le provider propose un brouillon `GenerationDraft`, pas une réponse finale.
+`FakeProvider` est sélectionné par défaut et ne fournit pas de brouillon de démonstration : une requête answerable est donc bloquée tant qu’un provider génératif n’est pas explicitement configuré. `OllamaProvider` et `OpenAIProvider` implémentent la même interface et peuvent être sélectionnés par configuration. Les clés d’API restent dans l’environnement du serveur. Aucun provider n’est activé implicitement ni ne télécharge de modèle. Chaque provider ne reçoit que le `FinancialContext` autorisé et propose un brouillon `GenerationDraft`, jamais une réponse finale.
 
 Les contrôles de génération vérifient les types de claims, les références de preuves, les valeurs autorisées, les signes, unités, périodes et la provenance disponible. Le `CitationRenderer` construit les citations depuis les preuves du contexte. Le `DeterministicRenderer` assemble la réponse et les valeurs autorisées ; il n’utilise pas le texte final brut du provider. Ces contrôles ne prouvent pas la fidélité sémantique d’une interprétation : une revue humaine peut rester nécessaire.
 
-Le pilote `qwen3:4b-instruct` a traité 24 scénarios synthétiques ; sur 15 tentatives fournisseur, 14 réponses ont été rejetées et une seule génération a été rendue. Ce résultat permet de constater que le chemin local a été exercé, mais ne justifie pas un usage financier fiable.
+Le benchmark CPU local du 11 décembre 2026 a traité 24 scénarios synthétiques avec `qwen3:4b-instruct` : 20 appels fournisseur, 9 réponses valides selon le contrat, 11 rejetées et 7 réponses finales rendues. Deux autres brouillons ont été bloqués avant rendu ; le scénario au-delà du budget et les abstentions déterministes n'ont pas appelé le fournisseur. La génération valide a pris en moyenne environ 34 secondes. Ce test montre que le chemin local fonctionne techniquement, mais sa qualité et sa latence ne conviennent pas à un usage analyste.
+
+`vantiq_app/` orchestre le parcours de la question : détection de langue, adaptateur Financial QA, construction du contexte, provider configuré, contrôles, citations déterministes et réponse finale. `vantiq_api/` expose la liste des sociétés, les indicateurs et la route de questions sous `/api/v1/`. Les fonctions de route sont synchrones afin que FastAPI exécute les appels de modèle bloquants dans son pool de threads. `web/` consomme ces routes, affiche les statuts de validation et associe les citations aux extraits de preuve.
 
 ## Composants isolés
 
@@ -61,4 +65,4 @@ Le pilote `qwen3:4b-instruct` a traité 24 scénarios synthétiques ; sur 15 ten
 
 ## Limites de périmètre
 
-Le dépôt ne contient pas d’API HTTP, de chatbot, d’interface graphique, de moteur de traduction actif, de base vectorielle ni de stockage de service. La génération existe comme pipeline Python à dépendances injectées, pas comme application prête à déployer.
+L’interface et l’API sont locales et sans authentification ni contrôle d’accès. Elles ne sont pas prêtes à être exposées sur un réseau public. L’intégration OpenAI est optionnelle, facturée par l’API et transmet le contexte autorisé au fournisseur distant. `store=false` est envoyé, mais cela ne désactive pas les journaux d’abus configurés par le fournisseur. Les données sensibles ne doivent pas être transmises sans validation préalable des exigences de confidentialité. Il n’y a ni moteur de traduction actif, ni base vectorielle, ni stockage applicatif serveur.
